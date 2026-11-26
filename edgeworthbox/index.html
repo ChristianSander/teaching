@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interaktive Edgeworthbox</title>
+<style>
+/* VOICE: ruhig, präzise, akademisch; passend zu sander-econ.com
+   IDEA: die Tafelzeichnung der Edgeworthbox, die man anfassen kann
+   PICTURE: die Box selbst, groß, mit ziehbarer Anfangsausstattung
+   COLOUR and TYPE: dunkler Kopf mit petrolfarbenem Strich wie auf der Homepage; Petrol #3d7684 als Akzent; Roboto/Open Sans, sonst Systemschrift
+   LAYOUT: Box links (fixiert), gruppierte Einstellungen rechts; auf dem Handy bleibt die Box oben stehen */
+:root{color-scheme:light dark;
+--bg:light-dark(#f5f6f7,#111416);--panel:light-dark(#ffffff,#1b1f22);--ink:light-dark(#212121,#e8eaeb);
+--mute:light-dark(#5f6368,#a3a9ae);--line:light-dark(#dfe2e5,#2e3439);--head:#232628;--acc:light-dark(#3d7684,#6fb3c4);--bar:#5aa5b8;
+--a:light-dark(#1d5fd0,#7aa7ff);--b:light-dark(#c2410c,#ff9a5c);--eq:light-dark(#c8105a,#ff5c97);--cc:light-dark(#7c3aed,#b794f6);
+--lens:light-dark(rgba(29,95,208,.08),rgba(122,167,255,.13));--lens-l:light-dark(rgba(29,95,208,.3),rgba(122,167,255,.4));--box:light-dark(#fbfcfc,#15191b);--grid:light-dark(#e9ecee,#252b2f);--core:light-dark(#0f8a7e,#34d3c0);--ok:light-dark(#15803d,#4ade80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Open Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,button,summary{font-family:Roboto,"Open Sans",system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+header{position:relative;background:var(--head);color:#fff;padding:26px max(4vw,16px) 22px;text-align:center}
+.lang{position:absolute;top:10px;right:max(2vw,10px);min-height:36px;padding:4px 12px;background:transparent;color:#fff;border-color:rgba(255,255,255,.45);font-size:14px}
+@media(max-width:600px){header{padding-top:52px}}
+header h1{margin:0;font-size:clamp(26px,3.6vw,40px);font-weight:500;line-height:1.1}
+header h1::after{content:"";display:block;width:64px;height:5px;background:var(--bar);margin:12px auto 0}
+header p{margin:12px auto 0;max-width:72ch;color:#d5d8db;font-size:15px}
+main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);gap:18px;padding:18px max(4vw,16px) 24px;max-width:1320px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px}
+.fig{position:relative;min-height:420px;height:min(68vh,640px)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13.5px;color:var(--mute);margin-top:8px}
+.exp{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.exp button{min-height:36px;padding:6px 12px;font-size:14px}.exp .tg{font-size:14px;min-height:36px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px;border-radius:2px}
+h2{font-size:19px;font-weight:700;color:var(--acc);margin:0 0 10px}
+.ctl{margin-bottom:10px}
+.ctl label{display:block;font-size:14px;color:var(--mute)}
+.ctl .row{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:10px;align-items:center}
+input[type=range]{width:100%;height:32px;accent-color:var(--acc)}
+input[type=number],input[type=text],select{font:inherit;font-size:16px;width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--box);color:var(--ink)}
+input[type=number]{text-align:right}select{min-height:40px}
+.tg{display:flex;align-items:center;gap:10px;min-height:36px;font-size:15px;cursor:pointer}
+.tg input{width:20px;height:20px;accent-color:var(--acc);flex:none}
+button{font-size:15px;font-weight:500;min-height:42px;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--box);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:46px;font-weight:500;font-size:16px}
+summary::-webkit-details-marker{display:none}summary::after{content:"+";font-size:20px;color:var(--acc)}details[open]>summary::after{content:"–"}
+details>div{padding:2px 0 14px}
+.preset{margin-bottom:12px}.preset label{font-size:14px;color:var(--mute)}
+.model{border:1px solid var(--line);border-radius:8px;margin:0 0 14px;background:var(--box)}
+.mrow{border-left:4px solid var(--c);padding:9px 12px;border-radius:8px 0 0 8px}.mrow+.mrow{border-top:1px solid var(--line);border-radius:0 0 0 8px}
+.mtop{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.mtop b{color:var(--c)}.mtop span{font-size:13px;color:var(--mute);text-align:right}
+.mu{font-size:17px;margin:2px 0 0}.mw{font-size:14px;color:var(--mute)}
+.pblock{border-left:4px solid var(--c);padding:2px 0 2px 12px;margin:4px 0 14px}.pblock select{margin:4px 0 10px}
+.pname{font-weight:600;color:var(--c);font-family:Roboto,"Open Sans",system-ui,sans-serif}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin-bottom:10px}.grid2 label{font-size:14px;color:var(--mute)}
+.grid2 input,.grid2 select{display:block;margin-top:2px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.speed{margin-top:10px}.speed label{font-size:14px;color:var(--mute)}.srow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;font-size:13px;color:var(--mute)}
+.status{margin:12px 0 0;padding:10px 12px;border-radius:6px;background:var(--box);border:1px solid var(--line);font-size:15px}
+.below{max-width:1320px;margin:0 auto;padding:0 max(4vw,16px) 24px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--mute);font-weight:600;font-size:14px}
+tr.sum td{font-weight:600;vertical-align:top}.zn{font-size:12.5px;font-weight:400;color:var(--mute)}.bad{color:var(--eq)}.ok{color:var(--ok)}
+.scroll{overflow-x:auto}
+.share{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
+.share input{font-size:14px}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+svg text{font:13px "Open Sans",system-ui,sans-serif;fill:var(--mute)}
+svg .big{font-size:15px;font-weight:700;fill:var(--ink)}svg .ax{font-size:14px;font-weight:600}
+footer{max-width:1320px;margin:0 auto;padding:0 max(4vw,16px) 28px;font-size:13px;color:var(--mute)}footer a{color:inherit}
+@media(min-width:861px){.figcard{position:sticky;top:12px;align-self:start}}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);padding-top:0}
+ .figcard{position:sticky;top:0;z-index:2;margin:0 calc(-1*max(4vw,16px));border-radius:0;border-width:0 0 1px;padding:6px 8px;box-shadow:0 4px 10px rgba(0,0,0,.08)}
+ .fig{height:min(46vh,92vw);min-height:250px}.legend .lx{display:none}.exp{display:none}.legend{font-size:12px;gap:2px 12px;margin-top:4px}}
+</style>
+</head>
+<body>
+<header>
+  <button id="lang" type="button" class="lang">English</button>
+  <h1 id="h1">Interaktive Edgeworthbox</h1>
+  <p id="intro2"></p>
+</header>
+<main>
+  <section class="card figcard">
+    <div class="fig"><svg id="box" role="img" aria-label="Edgeworthbox"></svg></div>
+    <div class="legend" id="legend"></div>
+    <div class="exp"><button id="exSvg" type="button">SVG herunterladen</button><button id="exPng" type="button">PNG herunterladen</button><label class="tg"><input type="checkbox" id="exLeg" checked><span id="lExLeg">Legende einbeziehen</span></label></div>
+  </section>
+  <section class="card">
+    <h2 id="hSet">Einstellungen</h2>
+    <div class="preset" id="presetWrap"><label for="preset" id="lPreset">Beispiel laden</label><select id="preset"></select></div>
+    <div class="model" id="model" aria-live="polite"></div>
+    <details open><summary id="sPref">Präferenzen</summary><div>
+      <div class="pblock" style="--c:var(--a)"><div class="pname" id="pp-A"></div><select id="s-tA" aria-label="Präferenztyp"><option value="cd">Cobb-Douglas</option><option value="sub" class="oSub">Perfekte Substitute</option><option value="com" class="oCom">Perfekte Komplemente</option></select><div id="g-prefA"></div></div>
+      <div class="pblock" style="--c:var(--b)"><div class="pname" id="pp-B"></div><select id="s-tB" aria-label="Präferenztyp"><option value="cd">Cobb-Douglas</option><option value="sub" class="oSub">Perfekte Substitute</option><option value="com" class="oCom">Perfekte Komplemente</option></select><div id="g-prefB"></div></div>
+    </div></details>
+    <details><summary id="sEnd">Anfangsausstattungen</summary><div>
+      <div class="pblock" style="--c:var(--a)"><div class="pname" id="pe-A"></div><div id="g-endA"></div></div>
+      <div class="pblock" style="--c:var(--b)"><div class="pname" id="pe-B"></div><div id="g-endB"></div></div>
+    </div></details>
+    <details open><summary id="sPrice">Preise</summary><div><div id="g-price"></div>
+      <div class="btns"><button class="pri" id="anim" type="button">Preisanpassung abspielen</button><button id="setEq" type="button">Gleichgewichtiges Preisverhältnis einstellen</button><button id="back" type="button">↺ Zurück zu den Ausgangspreisen</button></div>
+      <div class="speed" id="speedWrap"><label for="speed" id="lSpeed">Tempo der Preisanpassung</label><div class="srow"><span id="sSlow">langsam</span><input type="range" id="speed" min="1" max="5" step="1" value="3"><span id="sFast">schnell</span></div></div></div></details>
+    <details><summary id="sLab">Bezeichnungen</summary><div><div class="grid2">
+      <label><span id="lnA">Person A</span><input type="text" id="i-nA" maxlength="30"></label>
+      <label><span id="lnB">Person B</span><input type="text" id="i-nB" maxlength="30"></label>
+      <label><span id="lgx">Gut x</span><input type="text" id="i-gx" maxlength="30"></label>
+      <label><span id="lgy">Gut y</span><input type="text" id="i-gy" maxlength="30"></label>
+    </div></div></details>
+    <details open><summary id="sShow">Anzeigen</summary><div id="tgs"></div></details>
+  </section>
+</main>
+<div class="below">
+  <section class="card">
+    <h2 id="hTab">Nachfrage und Markträumung beim aktuellen Preisverhältnis</h2>
+    <div id="vals">
+      <div class="scroll"><table>
+        <thead id="th"></thead>
+        <tbody id="tb"></tbody>
+      </table></div>
+    </div>
+    <p class="status" id="status"></p>
+    <div id="shareWrap">
+      <div class="share">
+        <input id="link" type="text" readonly aria-label="Link zu dieser Einstellung">
+        <button id="copy" type="button">Link kopieren</button>
+      </div>
+      <p class="note" id="nLink">Der Link enthält alle aktuellen Einstellungen.</p>
+    </div>
+    <p class="note" id="nCD">Für Nachfrage und Gleichgewicht zählt nur das Preisverhältnis p<sub>x</sub>/p<sub>y</sub>. Bei Cobb-Douglas müssen sich die Exponenten nicht zu 1 addieren; für die Nachfrage zählt nur der Ausgabenanteil α/(α+β) bzw. γ/(γ+δ).</p>
+  </section>
+</div>
+<footer id="foot">Erstellt von Christian Sander mit Unterstützung von Claude (Anthropic). Idee angeregt durch <a href="http://www.berndneumann.eu/project/ysidro.php">Ysidro – The Interactive Edgeworth-Box</a> von Bernd Neumann.</footer>
+<script>
+{
+const DEF={X:10,Y:10,xa:8,ya:3,xb:2,yb:7,tA:'cd',tB:'cd',a:0.5,ga:0.5,b:0.75,gb:0.25,px:1,py:1,bl:1,opt:1,arr:0,ic0:1,ic1:1,lens:1,cc:0,core:0,eq:0,val:1,nA:'A',nB:'B',gx:'x',gy:'y'};
+const NUM=['xa','ya','xb','yb','a','ga','b','gb','px','py'],FLAGS=['bl','opt','arr','ic0','ic1','lens','cc','core','eq','val'],TXT=['nA','nB','gx','gy'],TYP=['cd','sub','com'];
+/* Beispiele: [Name deutsch, Name englisch, Bezeichnungen deutsch, Bezeichnungen englisch, Parameter, Gruppe]. Eigene Aufgaben hier ergänzen. */
+let LANG=(()=>{const q=new URLSearchParams(location.search||location.hash.slice(1)).get('lang');if(q==='en'||q==='de')return q;return /^de/i.test(navigator.language||'de')?'de':'en'})();
+const tr=(de,en)=>LANG==='en'?en:de;
+const PRESETS=[
+ ['Standardbeispiel: Cobb-Douglas','Standard example: Cobb-Douglas','','','',''],
+ ['Aufgabe 3.1 c): Komplemente und Substitute','Exercise 3.1 c): complements and substitutes','','','xa=12&ya=3&xb=3&yb=9&tA=com&a=0.3333&ga=1&tB=sub&b=3&gb=1&px=3&py=1&cc=1&lens=1','3'],
+ ['Aufgabe 3.2: Sekt und Kaviar (Cobb-Douglas)','Exercise 3.2: champagne and caviar (Cobb-Douglas)','&nA=Herr P&nB=Herr L&gx=Sekt&gy=Kaviar','&nA=Mr P&nB=Mr L&gx=champagne&gy=caviar','xa=7&ya=2&xb=3&yb=8&a=1&ga=1&b=1&gb=1&px=2&py=1&arr=1&ic0=0','3'],
+ ['Aufgabe 3.3: Lakritz und Gummibärchen (perfekte Substitute)','Exercise 3.3: liquorice and gummy bears (perfect substitutes)','&nA=Alfons&nB=Barbara&gx=Lakritz&gy=Gummibärchen','&nA=Alfons&nB=Barbara&gx=liquorice&gy=gummy bears','xa=2&ya=8&xb=8&yb=2&tA=sub&a=1&ga=0.5&tB=sub&b=0.5&gb=1&px=4&py=1&cc=1&lens=1','3']
+];
+/* Gruppen für die Auswahl: Schlüssel = letztes Feld oben */
+const PGROUPS={'3':['CAU Kiel, Mikro II – Übungsblatt 3','Kiel University, Intermediate Micro II – problem set 3']};
+function fromURL(){
+  let q=location.search;
+  if(q.length<2&&location.hash.length>1)q=location.hash.slice(1);
+  return parseQ(q);
+}
+function parseQ(str){
+  const S={...DEF},q=new URLSearchParams(str);
+  for(const k of NUM)if(q.has(k)&&isFinite(parseFloat(q.get(k))))S[k]=parseFloat(q.get(k));
+  for(const [T,w,o] of [['X','xb','xa'],['Y','yb','ya']])if(q.has(T)&&!q.has(w)&&isFinite(parseFloat(q.get(T))))S[w]=Math.max(0,parseFloat(q.get(T))-S[o]);
+  if(q.has('a')&&!q.has('ga'))S.ga=1-S.a;if(q.has('b')&&!q.has('gb'))S.gb=1-S.b;
+  if(q.has('p')&&!q.has('px')&&isFinite(parseFloat(q.get('p')))){S.px=parseFloat(q.get('p'));S.py=1}
+  for(const k of ['tA','tB'])if(TYP.includes(q.get(k)))S[k]=q.get(k);
+  for(const k of TXT)if(q.get(k))S[k]=q.get(k).slice(0,30);
+  if(q.has('ic'))S.ic0=S.ic1=q.get('ic')==='0'?0:1;
+  for(const k of FLAGS)if(q.has(k))S[k]=q.get(k)==='0'?0:1;
+  return clampAll(S);
+}
+function clampAll(S){
+  const c=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+  for(const k of ['xa','ya','xb','yb'])S[k]=c(S[k],0,50);if(S.xa+S.xb<0.1)S.xb=0.1-S.xa;if(S.ya+S.yb<0.1)S.yb=0.1-S.ya;S.X=S.xa+S.xb;S.Y=S.ya+S.yb;
+  for(const k of ['a','ga','b','gb'])S[k]=c(S[k],0.01,10);S.px=c(S.px,0.01,100);S.py=c(S.py,0.01,100);return S;
+}
+const START=fromURL();let S={...START};
+const $=id=>document.getElementById(id);
+const pr=()=>S.px/S.py;
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PN=k=>{const n=esc(S[k]);return n.length<=2?'Person '+n:n}, GN=k=>{const n=esc(S[k]);return n.length<=2?tr('Gut ','Good ')+n:n};
+const fmt=(v,d=2)=>Number.isFinite(v)?(Math.abs(v)<0.5*10**-d?0:v).toLocaleString(tr('de-DE','en-US'),{minimumFractionDigits:0,maximumFractionDigits:d}):'–';
+
+/* ---------- Präferenzen ---------- */
+const PR=w=>w==='A'?{t:S.tA,a:S.a,b:S.ga}:{t:S.tB,a:S.b,b:S.gb};
+function U(P,x,y){if(P.t==='sub')return P.a*x+P.b*y;if(P.t==='com')return Math.min(P.a*x,P.b*y);return x**P.a*y**P.b}
+function ymin(P,u,x){ // kleinstes y mit u(x,y) >= u
+  if(u<=0)return 0;
+  if(P.t==='sub')return Math.max(0,(u-P.a*x)/P.b);
+  if(P.t==='com')return P.a*x>=u*(1-1e-12)?u/P.b:Infinity;
+  return x<=0?Infinity:(u/x**P.a)**(1/P.b);
+}
+function dem(P,p,m){ // Marshallsche Nachfrage, p = px/py, m in Einheiten von y
+  if(P.t==='sub'){const r=P.a/P.b;if(Math.abs(p/r-1)<1e-3)return {x:NaN,y:NaN,ind:1};return p<r?{x:m/p,y:0}:{x:0,y:m}}
+  if(P.t==='com')return {x:P.b*m/(P.b*p+P.a),y:P.a*m/(P.b*p+P.a)};
+  const s=P.a/(P.a+P.b);return {x:s*m/p,y:(1-s)*m};
+}
+function demand(p){
+  const xb=S.X-S.xa,yb=S.Y-S.ya,mA=p*S.xa+S.ya,mB=p*xb+yb;
+  let A=dem(PR('A'),p,mA),B=dem(PR('B'),p,mB);
+  if(A.ind&&B.ind){A={x:S.xa,y:S.ya,ind:1};B={x:xb,y:yb,ind:1}}
+  else if(A.ind){const x=Math.min(mA/p,Math.max(0,S.X-B.x));A={x,y:mA-p*x,ind:1}}
+  else if(B.ind){const x=Math.min(mB/p,Math.max(0,S.X-A.x));B={x,y:mB-p*x,ind:1}}
+  return {mA,mB,xA:A.x,yA:A.y,xB:B.x,yB:B.y,xb,yb,indA:!!A.ind,indB:!!B.ind};
+}
+const uA=(x,y)=>U(PR('A'),x,y), uB=(x,y)=>U(PR('B'),x,y);
+let EQ=null;
+function eqPrice(){
+  if(EQ!==null)return EQ;
+  const z=p=>{const d=demand(p);return d.xA+d.xB-S.X};
+  const kinks=['A','B'].map(PR).filter(P=>P.t==='sub').map(P=>P.a/P.b);
+  for(const r of kinks)if(Math.abs(z(r))<1e-7)return EQ=r;
+  let prev=null,pp=null,best=1,bz=Infinity;
+  for(let i=0;i<=240;i++){
+    const p=10**(-3+6*i/240),v=z(p),av=Math.abs(v);
+    if(av<bz-1e-9||(av<=bz+1e-9&&Math.abs(Math.log(p))<Math.abs(Math.log(best)))){bz=Math.min(bz,av);best=p}
+    if(prev!==null&&prev>1e-9&&v<=1e-9){
+      let lo=pp,hi=p;for(let k=0;k<70;k++){const m=Math.sqrt(lo*hi);if(z(m)>0)lo=m;else hi=m}
+      const pm=Math.sqrt(lo*hi);for(const r of kinks)if(Math.abs(Math.log(pm/r))<1e-3)return EQ=r;return EQ=pm;
+    }
+    prev=v;pp=p;
+  }
+  return EQ=best;
+}
+
+/* ---------- Bedienelemente ---------- */
+const CT=[
+ {k:'a',d:4,g:'prefA',l:()=>`α (${GN('gx')})`,min:0.05,max:10,st:0.05},
+ {k:'ga',d:4,g:'prefA',l:()=>`β (${GN('gy')})`,min:0.05,max:10,st:0.05},
+ {k:'b',d:4,g:'prefB',l:()=>`γ (${GN('gx')})`,min:0.05,max:10,st:0.05},
+ {k:'gb',d:4,g:'prefB',l:()=>`δ (${GN('gy')})`,min:0.05,max:10,st:0.05},
+ {k:'xa',g:'endA',l:()=>`${GN('gx')} (ω<sub>A</sub><sup>x</sup>)`,min:0,max:20,st:0.1},
+ {k:'ya',g:'endA',l:()=>`${GN('gy')} (ω<sub>A</sub><sup>y</sup>)`,min:0,max:20,st:0.1},
+ {k:'xb',g:'endB',l:()=>`${GN('gx')} (ω<sub>B</sub><sup>x</sup>)`,min:0,max:20,st:0.1},
+ {k:'yb',g:'endB',l:()=>`${GN('gy')} (ω<sub>B</sub><sup>y</sup>)`,min:0,max:20,st:0.1},
+ {k:'px',g:'price',l:()=>`${tr('Preis von','Price of')} ${GN('gx')}: p<sub>x</sub>`,min:0.05,max:10,st:0.05,d:3},
+ {k:'py',g:'price',l:()=>`${tr('Preis von','Price of')} ${GN('gy')}: p<sub>y</sub>`,min:0.05,max:10,st:0.05,d:3}
+];
+for(const g of ['prefA','prefB','endA','endB','price'])$('g-'+g).innerHTML=CT.filter(c=>c.g===g).map(c=>`<div class="ctl"><label for="r-${c.k}" id="l-${c.k}"></label><div class="row"><input type="range" id="r-${c.k}"><input type="number" id="n-${c.k}" aria-label="Wert" step="${c.st}"></div></div>`).join('');
+const TG=[
+ {k:'ic0',l:['Indifferenzkurven durch die Anfangsausstattung','Indifference curves through the initial endowment']},
+ {k:'lens',l:['Einigungsbereich','Lens of mutual gains']},
+ {k:'cc',l:['Kontraktkurve','Contract curve']},
+ {k:'core',l:['Kern','Core']},
+ {k:'bl',l:['Budgetgerade','Budget line']},
+ {k:'opt',l:['Optimale Konsumbündel','Optimal consumption bundles']},
+ {k:'ic1',l:['Indifferenzkurven durch die optimalen Konsumbündel','Indifference curves through the optimal bundles']},
+ {k:'arr',l:['Kauf- und Verkaufspfeile','Buy and sell arrows']},
+ {k:'eq',l:['Walras-Gleichgewicht','Walrasian equilibrium']},
+ {k:'val',l:['Zahlenwerte anzeigen','Show numbers']}
+];
+$('tgs').innerHTML=TG.map(t=>`<label class="tg"><input type="checkbox" id="t-${t.k}"><span id="tl-${t.k}"></span></label>`).join('');
+for(const c of CT){
+  const r=$('r-'+c.k),n=$('n-'+c.k);
+  r.addEventListener('input',()=>{S[c.k]=+(Math.round(+r.value/c.st)*c.st).toFixed(3);update()});
+  n.addEventListener('change',()=>{const v=parseFloat(n.value);if(isFinite(v)){S[c.k]=v;update()}else sync()});
+}
+for(const t of TG)$('t-'+t.k).addEventListener('change',e=>{S[t.k]=e.target.checked?1:0;update()});
+function presetOpts(){const v=$('preset').value;let h=`<option value="">${tr('– Beispiel auswählen –','– Select an example –')}</option>`,g=null;
+  PRESETS.forEach((p,i)=>{if(p[5]!==g){if(g)h+='</optgroup>';g=p[5];if(g)h+=`<optgroup label="${esc(tr(...PGROUPS[g]))}">`}h+=`<option value="${i}">${esc(tr(p[0],p[1]))}</option>`});if(g)h+='</optgroup>';
+  $('preset').innerHTML=h;$('preset').value=v}
+$('preset').addEventListener('change',e=>{if(e.target.value==='')return;const p=PRESETS[+e.target.value];S=parseQ(p[4]+tr(p[2],p[3]));PREV=null;update()});
+$('lang').addEventListener('click',()=>{const was=LANG;LANG=LANG==='de'?'en':'de';
+  // Bezeichnungen eines geladenen Beispiels mit übersetzen
+  for(const p of PRESETS){const a=new URLSearchParams(was==='de'?p[2]:p[3]),b=new URLSearchParams(was==='de'?p[3]:p[2]);for(const k of TXT)if(a.get(k)&&S[k]===a.get(k))S[k]=b.get(k)}
+  update()});
+if(/googleusercontent|googlesites/.test(location.hostname))$('shareWrap').style.display='none';
+for(const k of ['tA','tB'])$('s-'+k).addEventListener('change',e=>{S[k]=e.target.value;update()});
+$('setEq').addEventListener('click',()=>{remember();S.px=+(eqPrice()*S.py).toFixed(4);update()});
+for(const k of TXT)$('i-'+k).addEventListener('input',e=>{S[k]=e.target.value.slice(0,30)||DEF[k];update()});
+$('copy').addEventListener('click',async()=>{
+  const inp=$('link');inp.select();
+  try{await navigator.clipboard.writeText(inp.value);$('copy').textContent=tr('Kopiert','Copied')}catch(e){$('copy').textContent=tr('Bitte markieren und kopieren','Please select and copy')}
+  setTimeout(()=>$('copy').textContent=tr('Link kopieren','Copy link'),2000);
+});
+
+const UF={cd:(s,a,b)=>`x<sub>${s}</sub><sup>${a}</sup> y<sub>${s}</sub><sup>${b}</sup>`,sub:(s,a,b)=>`${a}x<sub>${s}</sub> + ${b}y<sub>${s}</sub>`,com:(s,a,b)=>`min{${a}x<sub>${s}</sub>, ${b}y<sub>${s}</sub>}`};
+let ANIM=null,TRAIL=[],PREV=null;
+function remember(){if(Math.abs(pr()/eqPrice()-1)>1e-4)PREV={px:S.px,py:S.py}}
+function update(keep){if(!keep){TRAIL=[];if(ANIM){clearTimeout(ANIM);ANIM=null}}clampAll(S);EQ=null;sync();draw();table()}
+/* Tâtonnement: Der relative Preis von x steigt bei Überschussnachfrage nach x und sinkt bei Überschussangebot. */
+function startAnim(){
+  if(ANIM){clearTimeout(ANIM);ANIM=null;update(true);return}
+  const pe=eqPrice();
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){S.px=+(pe*S.py).toFixed(4);update();return}
+  TRAIL=[];remember();let lam=0.9,last=0,n=0;
+  const step=()=>{
+    const d=demand(pr()),z=(d.xA+d.xB-S.X)/S.X;
+    TRAIL.push([d.xA,d.yA,S.X-d.xB,S.Y-d.yB]);
+    if(Math.abs(z)<2e-3||lam<1e-4||n++>300){S.px=+(pe*S.py).toFixed(4);ANIM=null;update(true);return}
+    if(last&&Math.sign(z)!==Math.sign(last))lam/=2;last=z;
+    S.px=Math.min(100,Math.max(0.01,S.px*Math.exp(Math.max(-0.03,Math.min(0.03,lam*z)))));
+    ANIM=setTimeout(step,[200,120,70,40,20][+$('speed').value-1]);update(true);
+  };
+  ANIM=setTimeout(step,0);update(true);
+}
+$('anim').addEventListener('click',startAnim);
+$('back').addEventListener('click',()=>{if(PREV){S.px=PREV.px;S.py=PREV.py;update()}});
+function sync(){
+  for(const c of CT){
+    const r=$('r-'+c.k),n=$('n-'+c.k),mx=typeof c.max==='function'?c.max():c.max;
+    r.min=c.min;r.max=mx;r.step=c.st;r.value=S[c.k];$('l-'+c.k).innerHTML=c.l();
+    n.min=c.min;n.max=mx;n.value=+S[c.k].toFixed(c.d||2);
+  }
+  for(const t of TG)$('t-'+t.k).checked=!!S[t.k];
+  $('s-tA').value=S.tA;$('s-tB').value=S.tB;
+  for(const k of TXT)if(document.activeElement!==$('i-'+k))$('i-'+k).value=S[k];
+  $('setEq').style.display=S.val?'':'none';$('anim').style.display=S.val?'':'none';$('speedWrap').style.display=S.val?'':'none';$('back').style.display=S.val&&PREV&&(Math.abs(S.px-PREV.px)>1e-9||Math.abs(S.py-PREV.py)>1e-9)?'':'none';
+  document.documentElement.lang=LANG;
+  const ST=[['lang','English','Deutsch'],['h1','Interaktive Edgeworthbox','Interactive Edgeworth Box'],   ['intro2','Die Edgeworthbox stellt eine Tauschökonomie mit zwei Personen und zwei Gütern dar. Sie zeigt, welche Tauschmöglichkeiten bestehen und wie sich über die Preise ein Wettbewerbsgleichgewicht ergibt. Durch Drehen der Budgetgerade lässt sich verfolgen, wie sich die Nachfrage ändert und bei welchem Preisverhältnis beide Märkte geräumt sind. Die Anfangsausstattung ω kann ebenfalls direkt in der Box verschoben werden; alle weiteren Größen werden in den Einstellungen festgelegt.','The Edgeworth box represents an exchange economy with two individuals and two goods. It shows which gains from trade exist and how a competitive equilibrium is reached through prices. Rotating the budget line shows how demand changes and at which price ratio both markets clear. The initial endowment ω can also be moved directly in the box; all other parameters are set in the settings.'],
+   ['hSet','Einstellungen','Settings'],['lPreset','Beispiel laden','Load an example'],['sPrice','Preise','Prices'],['sShow','Anzeigen','Display'],['sEnd','Anfangsausstattungen','Initial endowments'],['sPref','Präferenzen','Preferences'],['sLab','Bezeichnungen','Labels'],
+   ['lnA','Person A','Person A'],['lnB','Person B','Person B'],['lgx','Gut x','Good x'],['lgy','Gut y','Good y'],['setEq','Gleichgewichtiges Preisverhältnis einstellen','Set equilibrium price ratio'],['back','↺ Zurück zu den Ausgangspreisen','↺ Back to the initial prices'],['exSvg','SVG herunterladen','Download SVG'],['exPng','PNG herunterladen','Download PNG'],['lExLeg','Legende einbeziehen','Include legend'],['lSpeed','Tempo der Preisanpassung','Speed of price adjustment'],['sSlow','langsam','slow'],['sFast','schnell','fast'],['anim',ANIM?'Anhalten':'Preisanpassung abspielen',ANIM?'Stop':'Play price adjustment'],
+   ['hTab','Nachfrage und Markträumung beim aktuellen Preisverhältnis','Demand and market clearing at the current prices'],['copy','Link kopieren','Copy link'],['nLink','Der Link enthält alle aktuellen Einstellungen.','The link contains all current settings.'],
+   ['nCD','Nachfrage und Gleichgewicht hängen von den Präferenzen und Anfangsausstattungen ab. Bei den Preisen kommt es aber nur auf das Preisverhältnis p<sub>x</sub>/p<sub>y</sub> an, nicht auf deren absolute Höhe: Verdoppelt man beide Preise, ändert sich nichts. Bei Cobb-Douglas-Präferenzen müssen sich die Exponenten nicht zu 1 addieren; für die Nachfrage zählt nur der Ausgabenanteil α/(α+β) bzw. γ/(γ+δ).','Demand and equilibrium depend on preferences and initial endowments. As far as prices are concerned, however, only the price ratio p<sub>x</sub>/p<sub>y</sub> matters, not the absolute price level: doubling both prices changes nothing. With Cobb-Douglas preferences the exponents need not sum to 1; demand only depends on the expenditure share α/(α+β) or γ/(γ+δ).'],
+   ['foot','Erstellt von Christian Sander mit Unterstützung von Claude (Anthropic). Idee angeregt durch <a href="http://www.berndneumann.eu/project/ysidro.php">Ysidro – The Interactive Edgeworth-Box</a> von Bernd Neumann.<br>Die mit diesem Tool erstellten Grafiken dürfen unter der Lizenz <a href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a> frei verwendet werden, mit Namensnennung „Christian Sander“.','Created by Christian Sander with the help of Claude (Anthropic). Idea inspired by <a href="http://www.berndneumann.eu/project/ysidro.php">Ysidro – The Interactive Edgeworth-Box</a> by Bernd Neumann.<br>Graphics created with this tool may be used freely under the <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> licence, with attribution to “Christian Sander”.']];
+  for(const [id,de,en] of ST)$(id).innerHTML=tr(de,en);
+  document.title=tr('Interaktive Edgeworthbox','Interactive Edgeworth Box');
+  for(const o of document.querySelectorAll('.oSub'))o.textContent=tr('Perfekte Substitute','Perfect substitutes');
+  for(const o of document.querySelectorAll('.oCom'))o.textContent=tr('Perfekte Komplemente','Perfect complements');
+  for(const t of TG)$('tl-'+t.k).textContent=tr(...t.l);
+  presetOpts();
+  const nn=v=>fmt(v,4),co=v=>Math.abs(v-1)<1e-9?'':nn(v),ex=v=>Math.abs(v-1)<1e-9?'':`<sup>${nn(v)}</sup>`;
+  const UFN=(t,p,a,b)=>t==='cd'?`x<sub>${p}</sub>${ex(a)} · y<sub>${p}</sub>${ex(b)}`:t==='sub'?`${co(a)}x<sub>${p}</sub> + ${co(b)}y<sub>${p}</sub>`:`min{${co(a)}x<sub>${p}</sub>, ${co(b)}y<sub>${p}</sub>}`;
+  const TN={cd:'Cobb-Douglas',sub:tr('perfekte Substitute','perfect substitutes'),com:tr('perfekte Komplemente','perfect complements')};
+  const wt=(x,y)=>LANG==='en'?`(${nn(x)}, ${nn(y)})`:`(${nn(x)}; ${nn(y)})`;
+  $('model').innerHTML=[['A','nA',S.tA,S.a,S.ga,S.xa,S.ya,'--a'],['B','nB',S.tB,S.b,S.gb,S.xb,S.yb,'--b']].map(([p,k,t,a,b,x,y,c])=>
+    `<div class="mrow" style="--c:var(${c})"><div class="mtop"><b>${PN(k)}</b><span>${TN[t]}</span></div><div class="mu">u<sub>${p}</sub> = ${UFN(t,p,a,b)}</div><div class="mw">${tr('Anfangsausstattung','Initial endowment')} ω<sub>${p}</sub> = ${wt(x,y)}</div></div>`).join('');
+  for(const p of ['A','B']){$('pp-'+p).innerHTML=PN('n'+p);$('pe-'+p).innerHTML=PN('n'+p)}
+  const q=new URLSearchParams();
+  for(const k of NUM)q.set(k,+S[k].toFixed(4));
+  q.set('tA',S.tA);q.set('tB',S.tB);q.set('lang',LANG);
+  for(const k of FLAGS)q.set(k,S[k]);
+  for(const k of TXT)if(S[k]!==DEF[k])q.set(k,S[k]);
+  $('link').value=location.origin+location.pathname+'?'+q.toString();
+}
+
+/* ---------- Edgeworthbox ---------- */
+const svg=$('box');let G=null;
+let LEGX=[];
+function draw(t){
+  const tgt=t instanceof SVGElement?t:svg,main=tgt===svg;
+  const W=tgt.clientWidth,H=tgt.clientHeight;if(!W||!H)return;
+  const small=W<520,m=small?{l:40,r:40,t:46,b:46}:{l:70,r:70,t:62,b:62};
+  const aw=W-m.l-m.r,ah=H-m.t-m.b,sc=Math.min(aw/S.X,ah/S.Y),bw=S.X*sc,bh=S.Y*sc;
+  const ox=m.l+(aw-bw)/2,oy=m.t+(ah-bh)/2;
+  const px=x=>ox+x*sc,py=y=>oy+bh-y*sc;
+  if(main)G={ox,oy,sc,bw,bh};
+  const {X,Y}=S,PA=PR('A'),PB=PR('B');
+  const P=pts=>pts.map((q,i)=>(i?'L':'M')+px(q[0]).toFixed(1)+','+py(q[1]).toFixed(1)).join('');
+  const xs=[];for(let i=1;i<=400;i++)xs.push(X*1.2*(i/400)**2);
+  const icPts=(Q,u,XX,YY)=>Q.t==='com'?[[u/Q.a,YY*5],[u/Q.a,u/Q.b],[XX*5,u/Q.b]]:Q.t==='sub'?[[0,u/Q.b],[u/Q.a,0]]:xs.map(x=>[x*XX/X,(u/(x*XX/X)**Q.a)**(1/Q.b)]).filter(q=>q[1]<YY*5);
+  const icA=u=>P(icPts(PA,u,X,Y)), icB=u=>P(icPts(PB,u,X,Y).map(q=>[X-q[0],Y-q[1]]));
+  const mk=(id,c)=>`<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="${c}"/></marker>`;
+  let o=`<defs>${mk('ma','var(--a)')}${mk('mb','var(--b)')}${mk('mi','var(--a)')}${mk('mj','var(--b)')}<clipPath id="cl"><rect x="${ox}" y="${oy}" width="${bw}" height="${bh}"/></clipPath></defs>`;
+  o+=`<rect x="${ox}" y="${oy}" width="${bw}" height="${bh}" fill="var(--box)"/>`;
+  {const st=X>12?2:1,sy=Y>12?2:1;let g='';for(let x=st;x<X-1e-9;x+=st)g+=`M${px(x).toFixed(1)},${oy}V${oy+bh}`;for(let y=sy;y<Y-1e-9;y+=sy)g+=`M${ox},${py(y).toFixed(1)}H${ox+bw}`;o+=`<path d="${g}" stroke="var(--grid)" stroke-width="1" fill="none"/>`}
+  o+=`<rect x="${ox}" y="${oy}" width="${bw}" height="${bh}" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`;
+  if(!small){
+    const st=X>12?2:1,sy=Y>12?2:1;
+    for(let x=0;x<=X+1e-9;x+=st)o+=`<text x="${px(x)}" y="${oy+bh+18}" text-anchor="middle">${x}</text><text x="${px(X-x)}" y="${oy-8}" text-anchor="middle">${x}</text>`;
+    for(let y=0;y<=Y+1e-9;y+=sy)o+=`<text x="${ox-8}" y="${py(y)+4}" text-anchor="end">${y}</text><text x="${ox+bw+8}" y="${py(Y-y)+4}">${y}</text>`;
+  }
+  // Achsenbeschriftungen
+  const off=small?16:40,cx=ox+bw/2,cy=oy+bh/2,gx=GN('gx'),gy=GN('gy'),na=esc(S.nA),nb=esc(S.nB);
+  o+=`<text class="ax" x="${cx}" y="${oy+bh+off+(small?18:0)}" text-anchor="middle" style="fill:var(--a)">${gx} ${tr('für','for')} ${na} →</text>`;
+  o+=`<text class="ax" transform="translate(${ox-off},${cy}) rotate(-90)" text-anchor="middle" style="fill:var(--a)">${gy} ${tr('für','for')} ${na} →</text>`;
+  o+=`<text class="ax" x="${cx}" y="${oy-off-(small?10:-6)}" text-anchor="middle" style="fill:var(--b)">← ${gx} ${tr('für','for')} ${nb}</text>`;
+  o+=`<text class="ax" transform="translate(${ox+bw+off},${cy}) rotate(90)" text-anchor="middle" style="fill:var(--b)">${gy} ${tr('für','for')} ${nb} →</text>`;
+  o+=small?`<text class="big" x="${ox}" y="${oy+bh+16}" style="fill:var(--a)">${na}</text>`:`<text class="big" x="${ox-6}" y="${oy+bh+34}" text-anchor="end" style="fill:var(--a)">${na}</text>`;
+  o+=small?`<text class="big" x="${ox+bw}" y="${oy-6}" text-anchor="end" style="fill:var(--b)">${nb}</text>`:`<text class="big" x="${ox+bw+6}" y="${oy-22}" style="fill:var(--b)">${nb}</text>`;
+  o+=`<g clip-path="url(#cl)">`;
+  const d=demand(pr()),UA0=uA(S.xa,S.ya),UB0=uB(d.xb,d.yb);
+  if(S.lens&&UA0>0&&UB0>0){
+    const lo=[],hi=[];
+    for(let i=0;i<=600;i++){const x=X*i/600,yl=ymin(PA,UA0,x),yh=Y-ymin(PB,UB0,X-x);if(yl<yh-1e-9){lo.push([x,Math.max(0,yl)]);hi.push([x,Math.min(Y,yh)])}}
+    if(lo.length>1)o+=`<path d="${P(lo.concat(hi.reverse()))}Z" fill="var(--lens)" stroke="var(--a)" stroke-opacity=".25"/>`;
+  }
+  let ccNote='',ccOut='';
+  // Pareto-effiziente Allokationen bestimmen (für Kontraktkurve und Kern)
+  let eff=null;
+  if(S.cc||S.core){
+    if(PA.t==='cd'&&PB.t==='cd'){
+      const k=(PA.a/PA.b)*(PB.b/PB.a),cc=[];for(let i=0;i<=1200;i++){const x=X*i/1200;cc.push([x,x*Y/(k*(X-x)+x)])}
+      eff={curve:cc};
+    }else if(PA.t==='com'&&PB.t==='com'){
+      const kA=PA.a/PA.b,kB=PB.a/PB.b;
+      eff={region:x=>{const y1=kA*x,y2=Y-kB*(X-x);return [Math.max(0,Math.min(y1,y2)),Math.min(Y,Math.max(y1,y2))]}};
+      ccNote=tr('Bei zwei Personen mit perfekten Komplementen ist die Menge der Pareto-effizienten Allokationen eine Fläche.','With perfect complements on both sides, the set of Pareto-efficient allocations is an area.');
+    }else if(PA.t==='sub'&&PB.t==='sub'&&Math.abs(PA.a/PA.b-PB.a/PB.b)<1e-9){
+      eff={region:x=>[0,Y]};
+      ccNote=tr('Beide Personen haben dieselbe Grenzrate der Substitution: Jede Allokation in der Box ist Pareto-effizient.','Both individuals have the same marginal rate of substitution: every allocation in the box is Pareto efficient.');
+    }else{
+      // Für jedes Nutzenniveau von A den Nutzen von B maximieren; Punkte, bei denen A mehr bekommen könnte, ohne B zu schaden, entfallen.
+      const K=300,umax=uA(X,Y),pts=[];
+      for(let k=0;k<=K;k++){
+        const u=umax*k/K;let bx=null,bv=-Infinity;
+        const cand=[];for(let i=0;i<=400;i++)cand.push(X*i/400);
+        if(PA.t==='com'&&u>0)cand.push(u/PA.a);
+        const tryX=x=>{if(x<0||x>X+1e-9)return;const y=ymin(PA,u,x);if(!(y<=Y+1e-9))return;const v=uB(X-x,Y-y);if(v>bv+1e-12){bv=v;bx=[x,y]}};
+        for(const x of cand)tryX(x);
+        for(let r=0,h=X/400;r<3&&bx;r++,h/=100){const c0=bx[0];for(let i=-100;i<=100;i++)tryX(c0+h*i/100)}
+        if(bx)pts.push([bx,bv]);
+      }
+      eff={curve:pts.filter((p,i)=>i===pts.length-1||p[1]>pts[i+1][1]+1e-9*Math.max(1,Math.abs(p[1]))).map(p=>p[0])};
+    }
+  }
+  const N=600,xsN=[];for(let i=0;i<=N;i++)xsN.push(X*i/N);
+  const area=(f,fill,op,stroke)=>{const lo=[],hi=[];for(const x of xsN){const [l,h]=f(x);if(l<=h+1e-9){lo.push([x,l]);hi.push([x,h])}}return lo.length>1?`<path d="${P(lo.concat(hi.reverse()))}Z" fill="${fill}" fill-opacity="${op}"${stroke||' stroke="none"'}/>`:''};
+  if(S.cc&&eff){
+    if(eff.curve&&eff.curve.length>1)ccOut+=`<path d="${P(eff.curve)}" fill="none" stroke="var(--cc)" stroke-width="4" stroke-dasharray="8 5"/>`;
+    if(eff.region)o+=area(eff.region,'var(--cc)','.14',' stroke="var(--cc)" stroke-width="2" stroke-dasharray="8 5"');
+  }
+  if(S.core&&eff){
+    const tol=v=>1e-7*Math.max(1,Math.abs(v)),ir=(x,y)=>uA(x,y)>=UA0-tol(UA0)&&uB(X-x,Y-y)>=UB0-tol(UB0);
+    if(eff.curve){
+      const runs=[];let cur=[];for(const q of eff.curve){if(ir(q[0],q[1]))cur.push(q);else if(cur.length){runs.push(cur);cur=[]}}if(cur.length)runs.push(cur);
+      for(const r of runs)ccOut+=r.length>1?`<path d="${P(r)}" fill="none" stroke="var(--core)" stroke-width="7" stroke-linecap="round" opacity=".9"/>`:`<circle cx="${px(r[0][0])}" cy="${py(r[0][1])}" r="5" fill="var(--core)"/>`;
+    }
+    if(eff.region)o+=area(x=>{const [l,h]=eff.region(x);return [Math.max(l,ymin(PA,UA0,x)),Math.min(h,Y-ymin(PB,UB0,X-x))]},'var(--core)','.45');
+  }
+  if(S.ic0&&UA0>0)o+=`<path d="${icA(UA0)}" fill="none" stroke="var(--a)" stroke-width="1.6" opacity=".55"/>`;
+  if(S.ic0&&UB0>0)o+=`<path d="${icB(UB0)}" fill="none" stroke="var(--b)" stroke-width="1.6" opacity=".55"/>`;
+  if(S.ic1&&d.mA>0)o+=`<path d="${icA(uA(d.xA,d.yA))}" fill="none" stroke="var(--a)" stroke-width="3"/>`;
+  if(S.ic1&&d.mB>0)o+=`<path d="${icB(uB(d.xB,d.yB))}" fill="none" stroke="var(--b)" stroke-width="3"/>`;
+  const line=(p,col,dash)=>`<path d="${P([[-X,S.ya+p*X+p*S.xa],[2*X,S.ya-p*(2*X-S.xa)]])}" stroke="${col}" stroke-width="2.6" fill="none"${dash?' stroke-dasharray="3 5"':''}/>`;
+  if(S.bl)o+=line(pr(),'var(--ink)');
+  for(const t of TRAIL)o+=`<circle cx="${px(t[0])}" cy="${py(t[1])}" r="2.6" fill="var(--a)" opacity=".35"/><rect x="${px(t[2])-2.4}" y="${py(t[3])-2.4}" width="4.8" height="4.8" fill="var(--b)" opacity=".35"/>`;
+  if(S.eq){
+    const pe=eqPrice(),e=demand(pe);
+    o+=line(pe,'var(--eq)',1);
+    o+=`<circle cx="${px(e.xA)}" cy="${py(e.yA)}" r="8" fill="none" stroke="var(--eq)" stroke-width="3"/>`;
+  }
+  const LAB=[];
+  if(S.arr){
+    const seg=(x1,y1,x2,y2,col,mkr,buy,lab,ax)=>{if(Math.abs(x2-x1)+Math.abs(y2-y1)<1e-6)return '';
+      let t=`<line x1="${px(x1)}" y1="${py(y1)}" x2="${px(x2)}" y2="${py(y2)}" stroke="${col}" stroke-width="2.4"${buy?'':' stroke-dasharray="6 4"'} marker-end="url(#${mkr})"/>`;
+      if(S.val)LAB.push({t:lab,col,h:y1===y2,x1:px(x1),y1:py(y1),x2:px(x2),y2:py(y2)});
+      return t};
+    const L=(b,q)=>(b?tr('kauft ','buys '):tr('verkauft ','sells '))+Math.abs(q).toLocaleString(tr('de-DE','en-US'),{maximumFractionDigits:2});
+    o+=seg(S.xa,S.ya,d.xA,S.ya,'var(--a)','ma',d.xA>S.xa,L(d.xA>S.xa,d.xA-S.xa),1);
+    o+=seg(d.xA,S.ya,d.xA,d.yA,'var(--a)','ma',d.yA>S.ya,L(d.yA>S.ya,d.yA-S.ya),0);
+    o+=seg(S.xa,S.ya,S.xa,Y-d.yB,'var(--b)','mb',d.yB>d.yb,L(d.yB>d.yb,d.yB-d.yb),0);
+    o+=seg(S.xa,Y-d.yB,X-d.xB,Y-d.yB,'var(--b)','mb',d.xB>d.xb,L(d.xB>d.xb,d.xB-d.xb),-1);
+  }
+  o+=`</g>`+ccOut;
+  if(S.opt){
+    const cl=(v,M)=>Math.min(M,Math.max(0,v)),inA=d.xA<=X+1e-9&&d.yA<=Y+1e-9,ax=cl(d.xA,X),ay=cl(d.yA,Y),bx=cl(X-d.xB,X),by=cl(Y-d.yB,Y),inB=d.xB<=X+1e-9&&d.yB<=Y+1e-9;
+    o+=inA?`<circle cx="${px(ax)}" cy="${py(ay)}" r="6" fill="var(--a)"/>`:`<circle cx="${px(ax)}" cy="${py(ay)}" r="6" fill="var(--panel)" stroke="var(--a)" stroke-width="2.5"><title>${tr('Optimum liegt außerhalb der Box','Optimum lies outside the box')}</title></circle>`;
+    o+=inB?`<rect x="${px(bx)-6}" y="${py(by)-6}" width="12" height="12" fill="var(--b)"/>`:`<rect x="${px(bx)-6}" y="${py(by)-6}" width="12" height="12" fill="var(--panel)" stroke="var(--b)" stroke-width="2.5"><title>${tr('Optimum liegt außerhalb der Box','Optimum lies outside the box')}</title></rect>`;
+  }
+  if(S.bl&&main){
+    // Griffpunkt auf der Budgetgeraden: nach links oben (x kleiner, y größer); falls außerhalb der Box: nach rechts unten
+    const p=pr(),n=Math.hypot(1,p),R=Math.min(110,bw*0.3);
+    let hx=px(S.xa)-R/n,hy=py(S.ya)-R*p/n;
+    if(hx<ox||hy<oy){hx=px(S.xa)+R/n;hy=py(S.ya)+R*p/n}
+    if(hx>ox+bw||hy>oy+bh){hx=px(S.xa)-R/n*0.5;hy=py(S.ya)-R*p/n*0.5}
+    o+=`<path id="blh" d="${P([[-S.X,S.ya+p*S.X+p*S.xa],[2*S.X,S.ya-p*(2*S.X-S.xa)]])}" stroke="transparent" stroke-width="18" fill="none" clip-path="url(#cl)" style="cursor:grab"><title>${tr('Budgetgerade drehen','Rotate budget line')}</title></path>`;
+    o+=`<g id="blk" style="cursor:grab"><circle cx="${hx}" cy="${hy}" r="16" fill="transparent"/><circle cx="${hx}" cy="${hy}" r="7.5" fill="var(--ink)" stroke="var(--panel)" stroke-width="2.5" pointer-events="none"/><title>${tr('Budgetgerade drehen','Rotate budget line')}</title></g>`;
+  }
+  o+=`<circle id="w" cx="${px(S.xa)}" cy="${py(S.ya)}" r="9" fill="var(--panel)" stroke="var(--ink)" stroke-width="3" style="cursor:grab"/>`;
+  o+=`<circle cx="${px(S.xa)}" cy="${py(S.ya)}" r="22" fill="transparent" id="wh" style="cursor:grab"/>`;
+  // Beschriftungen ohne Überlappung platzieren
+  const placed=[],hit=(a,b)=>!(a[2]<b[0]||b[2]<a[0]||a[3]<b[1]||b[3]<a[1]);
+  const block=(x,y,r)=>placed.push([x-r,y-r,x+r,y+r]);
+  block(px(S.xa),py(S.ya),11);
+  if(S.opt){block(px(Math.min(X,Math.max(0,d.xA))),py(Math.min(Y,Math.max(0,d.yA))),8);block(px(Math.min(X,Math.max(0,X-d.xB))),py(Math.min(Y,Math.max(0,Y-d.yB))),8)}
+  const put=(txt,cands,style,cls='',w0=7.4)=>{const w=txt.length*w0+4;let pick=null;
+    for(const [x,y,a] of cands){const x1=a==='start'?x:a==='end'?x-w:x-w/2,b=[x1-2,y-13,x1+w,y+4];if(b[0]<2||b[2]>W-2||b[1]<2||b[3]>H-2)continue;if(!placed.some(p=>hit(p,b))){pick=[x,y,a,b];break}}
+    if(!pick){const [x,y,a]=cands[0],x1=a==='start'?x:a==='end'?x-w:x-w/2;pick=[x,y,a,[x1,y-13,x1+w,y+4]]}
+    placed.push(pick[3]);return `<text${cls?` class="${cls}"`:''} x="${pick[0].toFixed(1)}" y="${pick[1].toFixed(1)}" text-anchor="${pick[2]}" style="${style}">${txt}</text>`};
+  {const x=px(S.xa),y=py(S.ya);o+=put('ω',[[x+13,y-11,'start'],[x-13,y-11,'end'],[x+13,y+21,'start'],[x-13,y+21,'end']],'','big',10)}
+  for(const l of LAB){const mx=(l.x1+l.x2)/2,my=(l.y1+l.y2)/2,lo=Math.min(l.x1,l.x2),hi=Math.max(l.x1,l.x2),top=Math.min(l.y1,l.y2),bot=Math.max(l.y1,l.y2);
+    const c=l.h?[[mx,my+18,'middle'],[mx,my-8,'middle'],[lo-8,my+4,'end'],[hi+8,my+4,'start'],[mx,my+32,'middle'],[mx,my-22,'middle']]
+               :[[mx+9,my+4,'start'],[mx-9,my+4,'end'],[l.x1+9,top-6,'start'],[l.x1+9,bot+16,'start'],[l.x1-9,top-6,'end'],[l.x1-9,bot+16,'end']];
+    o+=put(l.t,c,`fill:${l.col};paint-order:stroke;stroke:var(--box);stroke-width:4px;stroke-linejoin:round`)}
+  tgt.innerHTML=o;
+  if(!main)return;
+  const Lg=[['var(--ink)',tr('Budgetgerade','Budget line'),S.bl],['var(--a)',PN('nA'),1],['var(--b)',PN('nB'),1],['var(--cc)',tr('Kontraktkurve','Contract curve'),S.cc],['var(--core)',tr('Kern','Core'),S.core],['var(--lens-l)',tr('Einigungsbereich','Lens of mutual gains'),S.lens],['var(--eq)',tr('Gleichgewicht','Equilibrium'),S.eq]];
+  LEGX=Lg.filter(l=>l[2]).map(l=>({k:'line',c:l[0],t:l[1]}));if(S.opt)LEGX.push({k:'dot',c:'var(--a)',t:PN('nA')+' optimal'},{k:'sq',c:'var(--b)',t:PN('nB')+' optimal'});if(S.arr)LEGX.push({k:'txt',t:tr('Pfeile: durchgezogen = kaufen, gestrichelt = verkaufen','Arrows: solid = buy, dashed = sell')});LEGX.push({k:'ring',c:'var(--ink)',t:'ω '+tr('Anfangsausstattung','initial endowment')});
+  $('legend').innerHTML=Lg.filter(l=>l[2]).map(l=>`<span><i style="background:${l[0]}"></i>${l[1]}</span>`).join('')+(S.opt?`<span class="lx">● ${PN('nA')} optimal &nbsp;■ ${PN('nB')} optimal (${tr('hohl: außerhalb der Box','hollow: outside the box')})</span>`:'')+(S.arr?`<span class="lx">${tr('Pfeile: durchgezogen = kaufen, gestrichelt = verkaufen','Arrows: solid = buy, dashed = sell')}</span>`:'')+`<span class="lx">○ ω ${tr('Anfangsausstattung','initial endowment')}</span>`+(ccNote?`<span style="flex-basis:100%">${ccNote}</span>`:'');
+}
+let drag=false;
+svg.addEventListener('pointerdown',e=>{const t=e.target,id=t.id||(t.parentNode&&t.parentNode.id);
+  if(id==='w'||id==='wh')drag='w';else if(id==='blh'||id==='blk')drag='p';else return;
+  svg.setPointerCapture(e.pointerId);e.preventDefault()});
+svg.addEventListener('pointermove',e=>{
+  if(!drag||!G)return;const r=svg.getBoundingClientRect();
+  const x=(e.clientX-r.left-G.ox)/G.sc,y=(G.oy+G.bh-(e.clientY-r.top))/G.sc;
+  if(drag==='p'){const dx=x-S.xa,dy=y-S.ya;if(Math.abs(dx)<1e-6)return;const p=-dy/dx;if(!(p>0))return;
+    S.px=+Math.min(100,Math.max(0.01,p*S.py)).toPrecision(3);update();return}
+  const X=S.X,Y=S.Y;S.xa=Math.round(Math.min(X,Math.max(0,x))*10)/10;S.ya=Math.round(Math.min(Y,Math.max(0,y))*10)/10;S.xb=+(X-S.xa).toFixed(4);S.yb=+(Y-S.ya).toFixed(4);update();
+});
+const end=()=>{drag=false};svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+
+/* ---------- Tabelle ---------- */
+function table(){
+  const d=demand(pr()),zx=d.xA+d.xB-S.X,zy=d.yA+d.yB-S.Y,pe=eqPrice();
+  $('vals').style.display=S.val?'':'none';
+  const zc=v=>Math.abs(v)<0.005?'<span class="ok">0</span>':`<span class="bad">${fmt(v)}</span>`;
+  const row=(n,m,x,y,nx,ny,u0,u1,c='')=>`<tr class="${c}"><td>${n}</td><td>${m}</td><td>${x}</td><td>${y}</td><td>${nx}</td><td>${ny}</td><td>${u0}</td><td>${u1}</td></tr>`;
+  const gx=esc(S.gx),gy=esc(S.gy);$('th').innerHTML=`<tr><th></th><th>${tr('Einkommen','Income')} I</th><th>${tr('Nachfrage','Demand')} ${gx}</th><th>${tr('Nachfrage','Demand')} ${gy}</th><th>${tr('Nettonachfrage','Net demand')} ${gx}</th><th>${tr('Nettonachfrage','Net demand')} ${gy}</th><th>${tr('Nutzen bei ω','Utility at ω')}</th><th>${tr('Nutzen bei Nachfrage','Utility at demand')}</th></tr>`;
+  $('tb').innerHTML=row(PN('nA'),fmt(S.py*d.mA),fmt(d.xA),fmt(d.yA),fmt(d.xA-S.xa),fmt(d.yA-S.ya),fmt(uA(S.xa,S.ya)),fmt(uA(d.xA,d.yA)))
+    +row(PN('nB'),fmt(S.py*d.mB),fmt(d.xB),fmt(d.yB),fmt(d.xB-d.xb),fmt(d.yB-d.yb),fmt(uB(d.xb,d.yb)),fmt(uB(d.xB,d.yB)))
+    +row(`${tr('Überschussnachfrage z','Excess demand z')}<br><span class="zn">${tr('negativ = Überschussangebot','negative = excess supply')}</span>`,'',zc(zx),zc(zy),'','','','','sum');
+  let s;
+  if(!S.val)s=tr('Die Zahlenwerte sind ausgeblendet. Nachfrage und Gleichgewicht lassen sich so zunächst selbst berechnen und anschließend in der Grafik überprüfen.','Numbers are hidden. Compute demand and the equilibrium yourself and then check your result in the diagram.');
+  else{const X=GN('gx'),Y=GN('gy'),a=Math.abs(zx),b=Math.abs(zy),ps=`p<sub>x</sub> = ${fmt(S.px,3)} ${tr('und','and')} p<sub>y</sub> = ${fmt(S.py,3)}`;
+  if(Math.abs(zx)<0.005)s=tr(`Bei ${ps} sind beide Märkte geräumt: Das ist das Walras-Gleichgewicht.`,`At ${ps} both markets clear: this is the Walrasian equilibrium.`);
+  else s=tr(`Bei ${ps} gibt es bei ${X} ${zx>0?'eine Überschussnachfrage':'ein Überschussangebot'} von ${fmt(a)} und bei ${Y} ${zy>0?'eine Überschussnachfrage':'ein Überschussangebot'} von ${fmt(b)}. Der Preis von ${X} ist also relativ zu ${zx>0?'niedrig':'hoch'}, der von ${Y} relativ zu ${zx>0?'hoch':'niedrig'}.`,
+     `At ${ps} there is excess ${zx>0?'demand':'supply'} of ${fmt(a)} for ${X} and excess ${zy>0?'demand':'supply'} of ${fmt(b)} for ${Y}. So the price of ${X} is relatively too ${zx>0?'low':'high'} and the price of ${Y} relatively too ${zx>0?'high':'low'}.`)
+     +` ${tr('Gleichgewichtiges Preisverhältnis','Equilibrium price ratio')}: p<sub>x</sub>/p<sub>y</sub> = ${fmt(pe,3)}. ${tr('Walras-Gesetz',"Walras' law")}: ${tr('Der Wert der Überschussnachfrage ist null','the value of excess demand is zero')}, p<sub>x</sub>·z<sub>x</sub> + p<sub>y</sub>·z<sub>y</sub> = ${fmt(S.px*zx)} ${S.py*zy<0?'−':'+'} ${fmt(Math.abs(S.py*zy))} = ${fmt(S.px*zx+S.py*zy)} ${tr('(z: Überschussnachfrage, negativ bei Überschussangebot).','(z: excess demand, negative for excess supply).')}`;
+  const ind=[d.indA&&PN('nA'),d.indB&&PN('nB')].filter(Boolean);
+  if(ind.length)s+=' '+tr(`${ind.join(' und ')} ${ind.length>1?'sind':'ist'} bei diesem Preisverhältnis indifferent zwischen allen Bündeln auf der Budgetgeraden; angezeigt ist das Bündel, das den Markt möglichst räumt.`,`At this price ratio ${ind.join(' and ')} ${ind.length>1?'are':'is'} indifferent between all bundles on the budget line; the bundle shown is the one that clears the market as far as possible.`);}
+  if(S.val&&S.opt&&(d.xA>S.X||d.yA>S.Y||d.xB>S.X||d.yB>S.Y))s+=' '+tr('Hinweis: Mindestens ein gewünschtes Konsumbündel liegt außerhalb der Box.','Note: at least one desired bundle lies outside the box.');
+  $('status').innerHTML=s;
+}
+
+/* ---------- Export ---------- */
+const LIGHT={bg:'#f5f6f7',panel:'#ffffff',ink:'#212121',mute:'#5f6368',line:'#dfe2e5',a:'#1d5fd0',b:'#c2410c',eq:'#c8105a',cc:'#7c3aed',lens:'rgba(29,95,208,.08)','lens-l':'rgba(29,95,208,.3)',box:'#fbfcfc',grid:'#e9ecee',core:'#0f8a7e'};
+const slug=t=>String(t).toLowerCase().replace(/ß/g,'ss').normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+function fileName(){const a=slug(S.gx),b=slug(S.gy);return (S.gx===DEF.gx&&S.gy===DEF.gy)||!a||!b?'edgeworthbox':`edgeworthbox-${a}-${b}`}
+function buildExport(){
+  const W=820,H=740,tmp=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  tmp.setAttribute('width',W);tmp.setAttribute('height',H);tmp.style.cssText='position:absolute;left:-9999px;top:0;width:'+W+'px;height:'+H+'px';
+  document.body.appendChild(tmp);draw(tmp);const inner=tmp.innerHTML.replace(/id="(cl|ma|mb|mi|mj)"/g,'id="x$1"').replace(/url\(#(cl|ma|mb|mi|mj)\)/g,'url(#x$1)');tmp.remove();
+  let leg='',y=H;
+  if($('exLeg').checked){let x=70;y=H+6;
+    for(const it of LEGX){const w=(it.k==='txt'?0:28)+it.t.replace(/&[a-z]+;/g,'x').length*7.3+18;if(x+w>W-20){x=70;y+=24}
+      const cy=y+10;
+      if(it.k==='line')leg+=`<line x1="${x}" x2="${x+20}" y1="${cy}" y2="${cy}" stroke="${it.c}" stroke-width="3"/>`;
+      if(it.k==='dot')leg+=`<circle cx="${x+10}" cy="${cy}" r="5" fill="${it.c}"/>`;
+      if(it.k==='sq')leg+=`<rect x="${x+5}" y="${cy-5}" width="10" height="10" fill="${it.c}"/>`;
+      if(it.k==='ring')leg+=`<circle cx="${x+10}" cy="${cy}" r="6" fill="#fff" stroke="${it.c}" stroke-width="2.5"/>`;
+      leg+=`<text x="${x+(it.k==='txt'?0:28)}" y="${cy+4.5}">${it.t}</text>`;x+=w}
+    y+=30}
+  const total=y+18,credit=tr('Grafik: Christian Sander, CC BY 4.0','Graphic: Christian Sander, CC BY 4.0');
+  let out=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${total}" viewBox="0 0 ${W} ${total}"><style>text{font:13px 'Open Sans',Arial,sans-serif;fill:var(--mute)}.big{font-size:15px;font-weight:700;fill:var(--ink)}.ax{font-size:14px;font-weight:600}</style><rect width="${W}" height="${total}" fill="#ffffff"/>${inner}${leg}<text x="${W-12}" y="${total-8}" text-anchor="end" style="font-size:11px">${credit}</text></svg>`;
+  out=out.replace(/var\(--([a-z-]+)\)/g,(m,k)=>LIGHT[k]||'#000').replace(/&nbsp;/g,'&#160;');
+  return {out,W,total};
+}
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
+$('exSvg').addEventListener('click',()=>{try{const e=buildExport();dl(new Blob([e.out],{type:'image/svg+xml'}),fileName()+'.svg')}catch(err){console.error(err)}});
+$('exPng').addEventListener('click',()=>{try{const e=buildExport(),img=new Image(),k=3;
+  img.onload=()=>{const c=document.createElement('canvas');c.width=e.W*k;c.height=e.total*k;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.scale(k,k);g.drawImage(img,0,0);c.toBlob(b=>b&&dl(b,fileName()+'.png'),'image/png')};
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(e.out)}catch(err){console.error(err)}});
+const ro=new ResizeObserver(draw);ro.observe(svg);
+update();
+}
+</script>
+</body>
+</html>

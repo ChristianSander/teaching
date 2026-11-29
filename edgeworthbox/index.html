@@ -76,7 +76,7 @@ svg .big{font-size:15px;font-weight:700;fill:var(--ink)}svg .ax{font-size:14px;f
 footer{max-width:1320px;margin:0 auto;padding:0 max(4vw,16px) 28px;font-size:13px;color:var(--mute)}footer a{color:inherit}
 @media(min-width:861px){.figcard{position:sticky;top:12px;align-self:start}}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr);padding-top:0}
- .figcard{position:sticky;top:0;z-index:2;margin:0 calc(-1*max(4vw,16px));border-radius:0;border-width:0 0 1px;padding:6px 8px;box-shadow:0 4px 10px rgba(0,0,0,.08)}
+ .figcard{margin:0 calc(-1*max(4vw,16px));border-radius:0;border-width:0 0 1px;padding:6px 8px}
  .fig{height:min(46vh,92vw);min-height:250px}.legend .lx{display:none}.exp{display:none}.legend{font-size:12px;gap:2px 12px;margin-top:4px}}
 </style>
 </head>
@@ -449,13 +449,8 @@ function draw(t){
     o+=inB?`<rect x="${px(bx)-6}" y="${py(by)-6}" width="12" height="12" fill="var(--b)"/>`:`<rect x="${px(bx)-6}" y="${py(by)-6}" width="12" height="12" fill="var(--panel)" stroke="var(--b)" stroke-width="2.5"><title>${tr('Optimum liegt außerhalb der Box','Optimum lies outside the box')}</title></rect>`;
   }
   if(S.bl&&main){
-    // Griffpunkt auf der Budgetgeraden: nach links oben (x kleiner, y größer); falls außerhalb der Box: nach rechts unten
-    const p=pr(),n=Math.hypot(1,p),R=Math.min(110,bw*0.3);
-    let hx=px(S.xa)-R/n,hy=py(S.ya)-R*p/n;
-    if(hx<ox||hy<oy){hx=px(S.xa)+R/n;hy=py(S.ya)+R*p/n}
-    if(hx>ox+bw||hy>oy+bh){hx=px(S.xa)-R/n*0.5;hy=py(S.ya)-R*p/n*0.5}
+    const p=pr();
     o+=`<path id="blh" d="${P([[-S.X,S.ya+p*S.X+p*S.xa],[2*S.X,S.ya-p*(2*S.X-S.xa)]])}" stroke="transparent" stroke-width="18" fill="none" clip-path="url(#cl)" style="cursor:grab"><title>${tr('Budgetgerade drehen','Rotate budget line')}</title></path>`;
-    o+=`<g id="blk" style="cursor:grab"><circle cx="${hx}" cy="${hy}" r="16" fill="transparent"/><circle cx="${hx}" cy="${hy}" r="7.5" fill="var(--ink)" stroke="var(--panel)" stroke-width="2.5" pointer-events="none"/><title>${tr('Budgetgerade drehen','Rotate budget line')}</title></g>`;
   }
   o+=`<circle id="w" cx="${px(S.xa)}" cy="${py(S.ya)}" r="9" fill="var(--panel)" stroke="var(--ink)" stroke-width="3" style="cursor:grab"/>`;
   o+=`<circle cx="${px(S.xa)}" cy="${py(S.ya)}" r="22" fill="transparent" id="wh" style="cursor:grab"/>`;

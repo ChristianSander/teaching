@@ -29,8 +29,8 @@ main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);gap:1
 .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px}
 .fig{position:relative;min-height:420px;height:min(68vh,640px)}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
-#w,#wh,#blh,#blk,#blk circle{touch-action:none}
 .legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13.5px;color:var(--mute);margin-top:8px}
+.exp2{display:none!important}@media(max-width:860px){.exp2{display:flex!important}}
 .exp{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.exp button{min-height:36px;padding:6px 12px;font-size:14px}.exp .tg{font-size:14px;min-height:36px}
 .legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px;border-radius:2px}
 h2{font-size:19px;font-weight:700;color:var(--acc);margin:0 0 10px}
@@ -76,8 +76,8 @@ svg .big{font-size:15px;font-weight:700;fill:var(--ink)}svg .ax{font-size:14px;f
 footer{max-width:1320px;margin:0 auto;padding:0 max(4vw,16px) 28px;font-size:13px;color:var(--mute)}footer a{color:inherit}
 @media(min-width:861px){.figcard{position:sticky;top:12px;align-self:start}}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr);padding-top:0}
- .figcard{margin:0 calc(-1*max(4vw,16px));border-radius:0;border-width:0 0 1px;padding:6px 8px}
- .fig{height:min(46vh,92vw);min-height:250px}.legend .lx{display:none}.exp{display:none}.legend{font-size:12px;gap:2px 12px;margin-top:4px}}
+ .figcard{position:sticky;top:0;z-index:2;margin:0 calc(-1*max(4vw,16px));border-radius:0;border-width:0 0 1px;padding:6px 8px;box-shadow:0 4px 10px rgba(0,0,0,.08)}
+ .fig{height:min(46vh,92vw);min-height:250px}.legend .lnote{display:none}.figcard .exp{display:none}.exp2{display:flex}.legend{font-size:12px;gap:2px 12px;margin-top:4px}}
 </style>
 </head>
 <body>
@@ -126,6 +126,7 @@ footer{max-width:1320px;margin:0 auto;padding:0 max(4vw,16px) 28px;font-size:13p
       </table></div>
     </div>
     <p class="status" id="status"></p>
+    <div class="exp exp2" style="display:none"><button id="exSvg2" type="button">SVG herunterladen</button><button id="exPng2" type="button">PNG herunterladen</button></div>
     <div id="shareWrap">
       <div class="share">
         <input id="link" type="text" readonly aria-label="Link zu dieser Einstellung">
@@ -309,7 +310,7 @@ function sync(){
   document.documentElement.lang=LANG;
   const ST=[['lang','English','Deutsch'],['h1','Interaktive Edgeworthbox','Interactive Edgeworth Box'],   ['intro2','Die Edgeworthbox stellt eine Tauschökonomie mit zwei Personen und zwei Gütern dar. Sie zeigt, welche Tauschmöglichkeiten bestehen und wie sich über die Preise ein Wettbewerbsgleichgewicht ergibt. Durch Drehen der Budgetgerade lässt sich verfolgen, wie sich die Nachfrage ändert und bei welchem Preisverhältnis beide Märkte geräumt sind. Die Anfangsausstattung ω kann ebenfalls direkt in der Box verschoben werden; alle weiteren Größen werden in den Einstellungen festgelegt.','The Edgeworth box represents an exchange economy with two individuals and two goods. It shows which gains from trade exist and how a competitive equilibrium is reached through prices. Rotating the budget line shows how demand changes and at which price ratio both markets clear. The initial endowment ω can also be moved directly in the box; all other parameters are set in the settings.'],
    ['hSet','Einstellungen','Settings'],['lPreset','Beispiel laden','Load an example'],['sPrice','Preise','Prices'],['sShow','Anzeigen','Display'],['sEnd','Anfangsausstattungen','Initial endowments'],['sPref','Präferenzen','Preferences'],['sLab','Bezeichnungen','Labels'],
-   ['lnA','Person A','Person A'],['lnB','Person B','Person B'],['lgx','Gut x','Good x'],['lgy','Gut y','Good y'],['setEq','Gleichgewichtiges Preisverhältnis einstellen','Set equilibrium price ratio'],['back','↺ Zurück zu den Ausgangspreisen','↺ Back to the initial prices'],['exSvg','SVG herunterladen','Download SVG'],['exPng','PNG herunterladen','Download PNG'],['lExLeg','Legende einbeziehen','Include legend'],['lSpeed','Tempo der Preisanpassung','Speed of price adjustment'],['sSlow','langsam','slow'],['sFast','schnell','fast'],['anim',ANIM?'Anhalten':'Preisanpassung abspielen',ANIM?'Stop':'Play price adjustment'],
+   ['lnA','Person A','Person A'],['lnB','Person B','Person B'],['lgx','Gut x','Good x'],['lgy','Gut y','Good y'],['setEq','Gleichgewichtiges Preisverhältnis einstellen','Set equilibrium price ratio'],['back','↺ Zurück zu den Ausgangspreisen','↺ Back to the initial prices'],['exSvg','SVG herunterladen','Download SVG'],['exPng','PNG herunterladen','Download PNG'],['exSvg2','Grafik als SVG herunterladen','Download graphic as SVG'],['exPng2','Grafik als PNG herunterladen','Download graphic as PNG'],['lExLeg','Legende einbeziehen','Include legend'],['lSpeed','Tempo der Preisanpassung','Speed of price adjustment'],['sSlow','langsam','slow'],['sFast','schnell','fast'],['anim',ANIM?'Anhalten':'Preisanpassung abspielen',ANIM?'Stop':'Play price adjustment'],
    ['hTab','Nachfrage und Markträumung beim aktuellen Preisverhältnis','Demand and market clearing at the current prices'],['copy','Link kopieren','Copy link'],['nLink','Der Link enthält alle aktuellen Einstellungen.','The link contains all current settings.'],
    ['nCD','Nachfrage und Gleichgewicht hängen von den Präferenzen und Anfangsausstattungen ab. Bei den Preisen kommt es aber nur auf das Preisverhältnis p<sub>x</sub>/p<sub>y</sub> an, nicht auf deren absolute Höhe: Verdoppelt man beide Preise, ändert sich nichts. Bei Cobb-Douglas-Präferenzen müssen sich die Exponenten nicht zu 1 addieren; für die Nachfrage zählt nur der Ausgabenanteil α/(α+β) bzw. γ/(γ+δ).','Demand and equilibrium depend on preferences and initial endowments. As far as prices are concerned, however, only the price ratio p<sub>x</sub>/p<sub>y</sub> matters, not the absolute price level: doubling both prices changes nothing. With Cobb-Douglas preferences the exponents need not sum to 1; demand only depends on the expenditure share α/(α+β) or γ/(γ+δ).'],
    ['foot','Erstellt von Christian Sander mit Unterstützung von Claude (Anthropic). Idee angeregt durch <a href="http://www.berndneumann.eu/project/ysidro.php">Ysidro – The Interactive Edgeworth-Box</a> von Bernd Neumann.<br>Die mit diesem Tool erstellten Grafiken dürfen unter der Lizenz <a href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a> frei verwendet werden, mit Namensnennung „Christian Sander“.','Created by Christian Sander with the help of Claude (Anthropic). Idea inspired by <a href="http://www.berndneumann.eu/project/ysidro.php">Ysidro – The Interactive Edgeworth-Box</a> by Bernd Neumann.<br>Graphics created with this tool may be used freely under the <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> licence, with attribution to “Christian Sander”.']];
@@ -472,7 +473,7 @@ function draw(t){
   if(!main)return;
   const Lg=[['var(--ink)',tr('Budgetgerade','Budget line'),S.bl],['var(--a)',PN('nA'),1],['var(--b)',PN('nB'),1],['var(--cc)',tr('Kontraktkurve','Contract curve'),S.cc],['var(--core)',tr('Kern','Core'),S.core],['var(--lens-l)',tr('Einigungsbereich','Lens of mutual gains'),S.lens],['var(--eq)',tr('Gleichgewicht','Equilibrium'),S.eq]];
   LEGX=Lg.filter(l=>l[2]).map(l=>({k:'line',c:l[0],t:l[1]}));if(S.opt)LEGX.push({k:'dot',c:'var(--a)',t:PN('nA')+' optimal'},{k:'sq',c:'var(--b)',t:PN('nB')+' optimal'});if(S.arr)LEGX.push({k:'txt',t:tr('Pfeile: durchgezogen = kaufen, gestrichelt = verkaufen','Arrows: solid = buy, dashed = sell')});LEGX.push({k:'ring',c:'var(--ink)',t:'ω '+tr('Anfangsausstattung','initial endowment')});
-  $('legend').innerHTML=Lg.filter(l=>l[2]).map(l=>`<span><i style="background:${l[0]}"></i>${l[1]}</span>`).join('')+(S.opt?`<span class="lx">● ${PN('nA')} optimal &nbsp;■ ${PN('nB')} optimal (${tr('hohl: außerhalb der Box','hollow: outside the box')})</span>`:'')+(S.arr?`<span class="lx">${tr('Pfeile: durchgezogen = kaufen, gestrichelt = verkaufen','Arrows: solid = buy, dashed = sell')}</span>`:'')+`<span class="lx">○ ω ${tr('Anfangsausstattung','initial endowment')}</span>`+(ccNote?`<span style="flex-basis:100%">${ccNote}</span>`:'');
+  $('legend').innerHTML=Lg.filter(l=>l[2]).map(l=>`<span><i style="background:${l[0]}"></i>${l[1]}</span>`).join('')+(S.opt?`<span class="lx">● ${PN('nA')} optimal &nbsp;■ ${PN('nB')} optimal<span class="lnote"> (${tr('hohl: außerhalb der Box','hollow: outside the box')})</span></span>`:'')+(S.arr?`<span class="lx lnote">${tr('Pfeile: durchgezogen = kaufen, gestrichelt = verkaufen','Arrows: solid = buy, dashed = sell')}</span>`:'')+`<span class="lx">○ ω ${tr('Anfangsausstattung','initial endowment')}</span>`+(ccNote?`<span style="flex-basis:100%">${ccNote}</span>`:'');
 }
 let drag=false;
 svg.addEventListener('pointerdown',e=>{const t=e.target,id=t.id||(t.parentNode&&t.parentNode.id);
@@ -538,6 +539,7 @@ function buildExport(){
   return {out,W,total};
 }
 function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
+$('exSvg2').addEventListener('click',()=>$('exSvg').click());$('exPng2').addEventListener('click',()=>$('exPng').click());
 $('exSvg').addEventListener('click',()=>{try{const e=buildExport();dl(new Blob([e.out],{type:'image/svg+xml'}),fileName()+'.svg')}catch(err){console.error(err)}});
 $('exPng').addEventListener('click',()=>{try{const e=buildExport(),img=new Image(),k=3;
   img.onload=()=>{const c=document.createElement('canvas');c.width=e.W*k;c.height=e.total*k;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.scale(k,k);g.drawImage(img,0,0);c.toBlob(b=>b&&dl(b,fileName()+'.png'),'image/png')};

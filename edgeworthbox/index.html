@@ -93,7 +93,7 @@ footer{max-width:1320px;margin:0 auto;padding:0 max(4vw,16px) 28px;font-size:13p
   <section class="card figcard">
     <div class="fig"><svg id="box" role="img" aria-label="Edgeworthbox"></svg></div>
     <div class="legend" id="legend"></div>
-    <details id="geometryHelp" open><summary id="geometryTitle">Wo liegt das optimale Bündel?</summary><div id="geometryText"></div></details>
+    <details id="geometryHelp"><summary id="geometryTitle">Knickpunkte und Gleichgewicht</summary><div id="geometryText"></div></details>
     <div class="exp"><button id="exSvg" type="button">SVG herunterladen</button><button id="exPng" type="button">PNG herunterladen</button><label class="tg"><input type="checkbox" id="exLeg" checked><span id="lExLeg">Legende einbeziehen</span></label></div>
   </section>
   <section class="card">
@@ -228,10 +228,10 @@ function clearsAt(r){
   return marketClears(d.xA+d.xB-S.X,S.X) && marketClears(d.yA+d.yB-S.Y,S.Y);
 }
 function noEqText(){
-  if(!noPositivePrice)return tr('Im geprüften Preisbereich wurde kein markträumendes Preisverhältnis gefunden.','No market-clearing ratio was found in the price range searched.');
-  const prices=freeGoods.map(g=>'p<sub>'+g+'</sub> = 0').join(tr(' oder ',' or '));
-  return tr('Kein Gleichgewicht mit zwei positiven Preisen. Mögliche Gleichgewichtspreise (der jeweils andere Preis ist positiv): ',
-            'No equilibrium with two positive prices. Equilibrium boundary prices (the other price is positive): ')+prices+'.';
+  if(!noPositivePrice)return tr('Im geprüften Preisbereich gibt es kein Preisverhältnis, bei dem beide Märkte geräumt sind.','No price ratio in the range searched clears both markets.');
+  const goods=freeGoods.map(g=>GN(g==='x'?'gx':'gy')).join(tr(' oder ',' or '));
+  return tr(`Es gibt kein Gleichgewicht mit zwei positiven Preisen. Ein Gleichgewicht ergibt sich nur, wenn ${goods} ein freies Gut ist (Preis null).`,
+            `There is no equilibrium with two positive prices. An equilibrium exists only if ${goods} is a free good (zero price).`);
 }
 function cancelled(sum,v,w){
   return Math.abs(sum)<=32*Number.EPSILON*(Math.abs(v)+Math.abs(w));
@@ -358,19 +358,20 @@ function adjustmentControls(){
   $('speedWrap').style.display=playing||(!reduced&&!cleared&&!limited)?'':'none';
   $('back').style.display=PREV&&(Math.abs(S.px-PREV.px)>1e-12||Math.abs(S.py-PREV.py)>1e-12)?'':'none';
   if(reduced&&!playing)$('anim').textContent=tr('Einen Preisschritt zeigen','Show one price step');
+  const GX=GN('gx');
   let note;
-  if(allRatios)note=tr('Bei jedem positiven Preisverhältnis passen die Tauschpläne zusammen. Der Preis bleibt stehen. Drehe die Budgetgerade selbst und beobachte die Bündel.','Trade plans match at every positive price ratio, so prices stay still. Rotate the budget line yourself and observe the bundles.');
-  else if(cleared)note=tr('Beide Märkte sind geräumt. Verändere einen Preis, um die Anpassung von einem anderen Ausgangspunkt zu starten.','Both markets clear. Change a price to start the adjustment from another point.');
-  else if(limited)note=tr('Die Anzeigegrenze ist erreicht. Es besteht weiterhin ein Marktungleichgewicht.','The display limit has been reached. The markets still do not clear.');
+  if(allRatios)note=tr('Bei jedem positiven Preisverhältnis passen die Tauschpläne zusammen; eine Preisanpassung findet daher nicht statt. Durch Drehen der Budgetgerade lässt sich verfolgen, wie sich die Bündel verändern.','Trade plans match at every positive price ratio, so there is no price adjustment. Rotating the budget line shows how the bundles change.');
+  else if(cleared)note=tr('Beide Märkte sind geräumt. Nach einer Änderung der Preise lässt sich die Anpassung erneut abspielen.','Both markets clear. After the prices are changed, the adjustment can be played again.');
+  else if(limited)note=tr('Der darstellbare Preisbereich ist ausgeschöpft; die Märkte sind weiterhin nicht geräumt.','The displayable price range has been reached; the markets still do not clear.');
   else {
-    note=direction>0?tr('Die geplanten Käufe von x übersteigen die geplanten Verkäufe. Die Animation erhöht daher pₓ/pᵧ.','Planned purchases of x exceed planned sales. The animation raises pₓ/pᵧ.'):tr('Die geplanten Verkäufe von x übersteigen die geplanten Käufe. Die Animation senkt daher pₓ/pᵧ.','Planned sales of x exceed planned purchases. The animation lowers pₓ/pᵧ.');
+    note=direction>0?tr(`Die geplanten Käufe von ${GX} übersteigen die geplanten Verkäufe. Bei der Preisanpassung steigt daher pₓ/pᵧ.`,`Planned purchases of ${GX} exceed planned sales, so the price adjustment raises pₓ/pᵧ.`):tr(`Die geplanten Verkäufe von ${GX} übersteigen die geplanten Käufe. Bei der Preisanpassung sinkt daher pₓ/pᵧ.`,`Planned sales of ${GX} exceed planned purchases, so the price adjustment lowers pₓ/pᵧ.`);
     if(S.val && adjustmentPointsAway(target)){
-      note+=' '+tr('Von diesem Startpreis führt die Anpassung vom positiven Gleichgewicht weg.','From this starting price the adjustment moves away from the positive equilibrium.');
-      if(canSetRatio(target))note+=' '+tr('Mit „Gleichgewichtiges Preisverhältnis einstellen“ kannst du direkt dorthin wechseln.','Use “Set equilibrium price ratio” to go there directly.');
+      note+=' '+tr('Von diesem Ausgangspreis aus entfernt sich die Preisanpassung vom Gleichgewicht; das Gleichgewicht ist in diesem Sinne instabil.','From this starting price the adjustment moves away from the equilibrium; in this sense the equilibrium is unstable.');
+      if(canSetRatio(target))note+=' '+tr('Über „Gleichgewichtiges Preisverhältnis einstellen“ lässt es sich direkt einstellen.','It can be set directly with “Set equilibrium price ratio”.');
     }
-    if(noPositivePrice)note+=' '+tr('Das Gleichgewicht setzt einen Nullpreis voraus. Die Animation zeigt die Richtung und endet spätestens an der Anzeigegrenze.','Equilibrium requires a zero price. The animation shows the direction and stops at the display limit.');
+    if(noPositivePrice)note+=' '+tr('Ein Gleichgewicht erfordert hier einen Preis von null. Die Animation zeigt die Richtung der Anpassung und endet am Rand des darstellbaren Preisbereichs.','An equilibrium requires a zero price here. The animation shows the direction of adjustment and stops at the edge of the displayable price range.');
   }
-  if(runNote==='pause')note+=' '+tr('Die Animation pausiert nach 240 Schritten. Du kannst sie fortsetzen.','The animation pauses after 240 steps. You can continue it.');
+  if(runNote==='pause')note+=' '+tr('Die Animation hält nach 240 Schritten an und lässt sich fortsetzen.','The animation pauses after 240 steps and can be continued.');
   $('animNote').textContent=note;
 }
 function startAnim(){
@@ -607,45 +608,47 @@ function geometryHelp(){
   const hasKink=A.t==='com'||B.t==='com';
   const help=$('geometryHelp');help.hidden=!hasKink;
   if(!hasKink)return;
-  $('geometryTitle').textContent=tr('Knickpunkte und Gleichgewicht ablesen','Reading kinks and equilibrium');
+  $('geometryTitle').textContent=tr('Knickpunkte und Gleichgewicht','Kinks and equilibrium');
   const paragraphs=[];
   const point=(x,y)=>'('+fmt(x,4)+tr('; ', ', ')+fmt(y,4)+')';
   const msg=(de,en)=>paragraphs.push(tr(de,en));
+  const nA=PN('nA'),nB=PN('nB');
   if(both){
-    msg('Bei positiven Preisen wählt jede Person den Knick ihrer höchsten erreichbaren Indifferenzkurve. Vom Gut auf dem flachen oder senkrechten Ast könnte sie etwas abgeben und mit dem Erlös ihr Bündel verbessern. A liest von links unten, B von rechts oben ab.','At positive prices each person chooses the kink of their highest attainable indifference curve. On either arm they could sell some of the surplus good and spend the proceeds to improve their bundle. Read A from the bottom left and B from the top right.');
-    msg('Ein Punkt auf nur einem Knick kann Pareto-effizient sein. Für ein Walras-Gleichgewicht mit zwei positiven Preisen müssen bei zwei Leontief-Personen jedoch beide optimalen Knickbündel zusammenpassen.',
-        'An allocation on just one kink can be Pareto efficient. For a Walrasian equilibrium with two positive prices and two Leontief consumers, both optimal kink bundles must fit together.');
+    msg(`Für beide Personen sind die Güter perfekte Komplemente. Bei positiven Preisen wählt deshalb jede Person ein Bündel im Knick ihrer höchsten erreichbaren Indifferenzkurve: Mehr von nur einem Gut erhöht den Nutzen nicht, und der Erlös aus einem Überschuss ließe sich für ein besseres Bündel verwenden. Die Bündel von ${nA} werden von links unten, die von ${nB} von rechts oben abgelesen.`,
+        `For both individuals the goods are perfect complements. At positive prices each therefore chooses the kink of the highest attainable indifference curve: more of only one good does not raise utility, and selling a surplus would finance a better bundle. Bundles of ${nA} are read from the bottom left, those of ${nB} from the top right.`);
+    msg('Eine Allokation, bei der nur eine Person im Knick liegt, kann bereits Pareto-effizient sein. Für ein Walras-Gleichgewicht mit zwei positiven Preisen müssen dagegen die Knickbündel beider Personen in der Box auf denselben Punkt fallen.',
+        'An allocation in which only one person is at a kink can already be Pareto efficient. A Walrasian equilibrium with two positive prices, however, requires the kink bundles of both persons to coincide in the box.');
     const d=demand(pr());
     if(S.val){
       if(!noPositivePrice&&clearsAt(pr())){
-        msg(`A wählt ${point(d.xA,d.yA)}, B wählt ${point(d.xB,d.yB)}. Zusammen sind das genau die verfügbaren Mengen. Deshalb liegen die beiden Knicke am selben Ort in der Box.`,
-            `A chooses ${point(d.xA,d.yA)} and B chooses ${point(d.xB,d.yB)}. Together they use exactly the available quantities, so both kinks occupy the same point in the box.`);
+        msg(`${nA} wählt ${point(d.xA,d.yA)}, ${nB} wählt ${point(d.xB,d.yB)}. Zusammen entspricht das genau den vorhandenen Mengen; daher fallen beide Knickbündel auf denselben Punkt der Box.`,
+            `${nA} chooses ${point(d.xA,d.yA)} and ${nB} chooses ${point(d.xB,d.yB)}. Together this uses exactly the available quantities, so both kink bundles coincide in the box.`);
       }else if(noPositivePrice){
         for(const free of freeGoods){
-          const yFree=free==='y',slopeA=A.a/A.b,slopeB=B.a/B.b;
+          const yFree=free==='y',slopeA=A.a/A.b,slopeB=B.a/B.b,G=GN(yFree?'gy':'gx');
           const minA=yFree?slopeA*S.xa:S.ya/slopeA,minB=yFree?slopeB*S.xb:S.yb/slopeB;
           const spare=(yFree?S.Y:S.X)-minA-minB;
           const a=yFree?point(S.xa,minA):point(minA,S.ya);
           const b=yFree?point(S.xb,S.Y-minA):point(S.X-minA,S.yb);
           if(spare>1e-10*(yFree?S.Y:S.X))
-            msg(`Wenn ${free} kostenlos ist, ist etwa A ${a}, B ${b} ein Gleichgewicht. A sitzt am Knick. B erhält den Rest des freien Guts und liegt auf einem Ast derselben Indifferenzkurve. B könnte den Überschuss abgeben, ohne Nutzen zu verlieren.`,
-                `With ${free} free, one equilibrium gives A ${a} and B ${b}. A is at the kink. B receives the rest of the free good and lies on an arm of the same indifference curve. Giving away the surplus would leave B just as well off.`);
-          else msg(`Bei einem Preis von null für ${free} reicht der Bestand hier genau für beide Knickbündel: A ${a}, B ${b}.`,`At a zero price for ${free} the total supply in this example exactly covers the two kink bundles: A ${a}, B ${b}.`);
+            msg(`Ist ${G} ein freies Gut (Preis null), ist zum Beispiel folgende Allokation ein Gleichgewicht: ${nA} erhält ${a}, ${nB} erhält ${b}. ${nA} liegt im Knick. ${nB} erhält die übrige Menge von ${G} und liegt auf einem Ast derselben Indifferenzkurve; den Überschuss könnte ${nB} abgeben, ohne Nutzen zu verlieren.`,
+                `If ${G} is a free good (zero price), one equilibrium is: ${nA} receives ${a}, ${nB} receives ${b}. ${nA} is at the kink. ${nB} receives the remaining amount of ${G} and lies on an arm of the same indifference curve; ${nB} could give up the surplus without losing utility.`);
+          else msg(`Bei einem Preis von null für ${G} reicht die vorhandene Menge genau für die beiden Knickbündel: ${nA} ${a}, ${nB} ${b}.`,`At a zero price for ${G} the available amount exactly covers the two kink bundles: ${nA} ${a}, ${nB} ${b}.`);
         }
-      }else msg('Bei den eingestellten Preisen liegen die beiden gewünschten Knicke an verschiedenen Punkten. Die beiden Kauf- und Verkaufspläne lassen sich so noch nicht gleichzeitig erfüllen.','At the current prices the two desired kinks occupy different points. The two trade plans cannot both be fulfilled.');
+      }else msg('Beim eingestellten Preisverhältnis liegen die gewünschten Knickbündel an verschiedenen Punkten der Box. Die Kauf- und Verkaufspläne passen daher nicht zusammen.','At the current price ratio the desired kink bundles lie at different points in the box, so the trade plans do not match.');
     }
   }else{
     const kink=PN(A.t==='com'?'nA':'nB'),other=PN(A.t==='com'?'nB':'nA');
-    msg(`${kink} hat perfekte Komplemente. Bei positiven Preisen liegt das optimale Bündel am Knick. ${other} hat einen anderen Präferenztyp. Im Gleichgewicht müssen beide mit ihren Kauf- und Verkaufsplänen genau dieselbe Allokation erreichen.`,
-        `${kink} has perfect complements and chooses a kink at positive prices. ${other} has different preferences. In equilibrium both trade plans must give the same allocation.`);
+    msg(`Für ${kink} sind die Güter perfekte Komplemente; bei positiven Preisen liegt das optimale Bündel daher im Knick. Im Gleichgewicht müssen die Kauf- und Verkaufspläne beider Personen auf dieselbe Allokation führen.`,
+        `For ${kink} the goods are perfect complements, so at positive prices the optimal bundle lies at the kink. In equilibrium the trade plans of both persons must lead to the same allocation.`);
     const Q=A.t==='com'?B:A;
     if(Q.t==='sub'){
       const d=demand(pr()),indifferent=A.t==='com'?d.indB:d.indA;
-      if(indifferent)msg(`Für ${other} haben Budgetgerade und lineare Indifferenzkurve dieselbe Steigung. Jedes bezahlbare Bündel auf der Budgetgeraden ist optimal. Die Box zeigt das markträumende Bündel, sofern es eines gibt.`,`For ${other} the budget line and linear indifference curve have the same slope. Every nonnegative bundle on the budget line is optimal. The box selects a clearing bundle when one exists.`);
-      else msg(`${other} hat geradlinige Indifferenzkurven. Beim eingestellten Preis bringt eines der Güter mehr Nutzen pro Geldeinheit. Das Einkommen fließt vollständig in dieses Gut.`,`${other} has straight indifference curves. At these prices one good yields more utility per unit of spending, so all income is spent on that good.`);
-    }else msg(`${other} hat Cobb-Douglas-Präferenzen. Bei positivem Einkommen berührt die Budgetgerade im Optimum eine glatte Indifferenzkurve.`,`${other} has Cobb–Douglas preferences. With positive income the budget line is tangent to a smooth indifference curve at the optimum.`);
+      if(indifferent)msg(`Für ${other} sind die Güter perfekte Substitute, und beim eingestellten Preisverhältnis haben Budgetgerade und Indifferenzkurven dieselbe Steigung. Jedes Bündel auf der Budgetgeraden ist dann optimal; angezeigt wird ein markträumendes Bündel, sofern es eines gibt.`,`For ${other} the goods are perfect substitutes, and at the current price ratio the budget line and the indifference curves have the same slope. Every bundle on the budget line is then optimal; a market-clearing bundle is shown if one exists.`);
+      else msg(`Für ${other} sind die Güter perfekte Substitute. Beim eingestellten Preisverhältnis bringt eines der Güter mehr Nutzen je Geldeinheit; das gesamte Einkommen wird für dieses Gut ausgegeben.`,`For ${other} the goods are perfect substitutes. At the current price ratio one good yields more utility per unit of money, so all income is spent on that good.`);
+    }else msg(`${other} hat Cobb-Douglas-Präferenzen. Im Optimum berührt die Budgetgerade eine Indifferenzkurve.`,`${other} has Cobb–Douglas preferences. At the optimum the budget line is tangent to an indifference curve.`);
   }
-  if(S.ic0||S.ic1)msg('Die dünnen Kurven gehören zur Anfangsausstattung ω, die kräftigen zu den gewünschten Bündeln. Beim Vergleich der Knicke kommt es darauf an, welches Nutzenniveau du betrachtest.','Thin curves pass through the endowment ω. Bold curves pass through the desired bundles. Compare kinks at the relevant utility level.');
+  if(S.ic0||S.ic1)msg('Die dünnen Indifferenzkurven verlaufen durch die Anfangsausstattung ω, die kräftigen durch die gewünschten Bündel.','The thin indifference curves pass through the initial endowment ω, the bold ones through the desired bundles.');
   $('geometryText').innerHTML=paragraphs.map(p=>'<p>'+p+'</p>').join('');
 }
 /* ---------- Tabelle ---------- */
@@ -666,7 +669,7 @@ function table(){
   else if(!noPositivePrice && clearsAt(pr()))s=tr(`Bei ${ps} sind beide Märkte geräumt: Das ist das Walras-Gleichgewicht.`,`At ${ps} both markets clear: this is the Walrasian equilibrium.`);
   else s=tr(`Bei ${ps} gibt es bei ${X} ${zx>0?'eine Überschussnachfrage':'ein Überschussangebot'} von ${quantity(a)} und bei ${Y} ${zy>0?'eine Überschussnachfrage':'ein Überschussangebot'} von ${quantity(b)}.`,
      `At ${ps} there is excess ${zx>0?'demand':'supply'} of ${quantity(a)} for ${X} and excess ${zy>0?'demand':'supply'} of ${quantity(b)} for ${Y}.`)
-     +(isFinite(pe)?` ${tr('Gleichgewichtiges Preisverhältnis','Equilibrium price ratio')}: p<sub>x</sub>/p<sub>y</sub> = ${priceText(pe)}.`:' '+noEqText())+` ${tr('Walras-Gesetz',"Walras' law")}: ${tr('Der Wert der Überschussnachfrage ist null','the value of excess demand is zero')}, p<sub>x</sub>·z<sub>x</sub> + p<sub>y</sub>·z<sub>y</sub> = ${fmt(S.px*zx)} ${S.py*zy<0?'−':'+'} ${fmt(Math.abs(S.py*zy))} = ${fmt(S.px*zx+S.py*zy)} ${tr('(z: Überschussnachfrage, negativ bei Überschussangebot).','(z: excess demand, negative for excess supply).')}`;
+     +(isFinite(pe)?` ${tr('Gleichgewichtiges Preisverhältnis','Equilibrium price ratio')}: p<sub>x</sub>/p<sub>y</sub> = ${priceText(pe)}.`:' '+noEqText())+` ${tr('Walras-Gesetz',"Walras' law")}: ${tr('Der Wert der Überschussnachfrage ist null','the value of excess demand is zero')}, p<sub>x</sub>·z<sub>x</sub> + p<sub>y</sub>·z<sub>y</sub> = ${S.px*zx<0?'−':''}${fmt(Math.abs(S.px*zx))} ${S.py*zy<0?'−':'+'} ${fmt(Math.abs(S.py*zy))} = ${fmt(S.px*zx+S.py*zy)} ${tr('(z: Überschussnachfrage, negativ bei Überschussangebot).','(z: excess demand, negative for excess supply).')}`;
   if(Number.isFinite(pe)&&!canSetRatio(pe))s+=' '+tr('Dieses Verhältnis liegt außerhalb des einstellbaren Preisbereichs.','This ratio is outside the adjustable price range.');
 
   const ind=[d.indA&&PN('nA'),d.indB&&PN('nB')].filter(Boolean);

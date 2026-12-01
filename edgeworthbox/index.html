@@ -59,6 +59,9 @@ details>div{padding:2px 0 14px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin-bottom:10px}.grid2 label{font-size:14px;color:var(--mute)}
 .grid2 input,.grid2 select{display:block;margin-top:2px}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button:disabled{opacity:.62;cursor:default}
+#geometryHelp{margin-top:10px}#geometryText p{margin:0 0 .6em}#geometryText p:last-child{margin:0}
+#animNote{margin:.5em 0;line-height:1.45}
 .speed{margin-top:10px}.speed label{font-size:14px;color:var(--mute)}.srow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;font-size:13px;color:var(--mute)}
 .status{margin:12px 0 0;padding:10px 12px;border-radius:6px;background:var(--box);border:1px solid var(--line);font-size:15px}
 .below{max-width:1320px;margin:0 auto;padding:0 max(4vw,16px) 24px}
@@ -90,6 +93,7 @@ footer{max-width:1320px;margin:0 auto;padding:0 max(4vw,16px) 28px;font-size:13p
   <section class="card figcard">
     <div class="fig"><svg id="box" role="img" aria-label="Edgeworthbox"></svg></div>
     <div class="legend" id="legend"></div>
+    <details id="geometryHelp" open><summary id="geometryTitle">Wo liegt das optimale Bündel?</summary><div id="geometryText"></div></details>
     <div class="exp"><button id="exSvg" type="button">SVG herunterladen</button><button id="exPng" type="button">PNG herunterladen</button><label class="tg"><input type="checkbox" id="exLeg" checked><span id="lExLeg">Legende einbeziehen</span></label></div>
   </section>
   <section class="card">
@@ -105,8 +109,8 @@ footer{max-width:1320px;margin:0 auto;padding:0 max(4vw,16px) 28px;font-size:13p
       <div class="pblock" style="--c:var(--b)"><div class="pname" id="pe-B"></div><div id="g-endB"></div></div>
     </div></details>
     <details open><summary id="sPrice">Preise</summary><div><div id="g-price"></div>
-      <div class="btns"><button class="pri" id="anim" type="button">Preisanpassung abspielen</button><button id="setEq" type="button">Gleichgewichtiges Preisverhältnis einstellen</button><button id="back" type="button">↺ Zurück zu den Ausgangspreisen</button></div>
-      <div class="speed" id="speedWrap"><label for="speed" id="lSpeed">Tempo der Preisanpassung</label><div class="srow"><span id="sSlow">langsam</span><input type="range" id="speed" min="1" max="5" step="1" value="3"><span id="sFast">schnell</span></div></div></div></details>
+      <div class="btns"><button class="pri" id="anim" type="button" aria-describedby="animNote">Preisanpassung abspielen</button><button id="setEq" type="button">Gleichgewichtiges Preisverhältnis einstellen</button><button id="back" type="button">↺ Zurück zu den Ausgangspreisen</button></div>
+      <p class="note" id="animNote"></p><div class="speed" id="speedWrap"><label for="speed" id="lSpeed">Tempo der Preisanpassung</label><div class="srow"><span id="sSlow">langsam</span><input type="range" id="speed" min="1" max="5" step="1" value="3"><span id="sFast">schnell</span></div></div></div></details>
     <details><summary id="sLab">Bezeichnungen</summary><div><div class="grid2">
       <label><span id="lnA">Person A</span><input type="text" id="i-nA" maxlength="30"></label>
       <label><span id="lnB">Person B</span><input type="text" id="i-nB" maxlength="30"></label>
@@ -332,23 +336,66 @@ $('copy').addEventListener('click',async()=>{
 
 const UF={cd:(s,a,b)=>`x<sub>${s}</sub><sup>${a}</sup> y<sub>${s}</sub><sup>${b}</sup>`,sub:(s,a,b)=>`${a}x<sub>${s}</sub> + ${b}y<sub>${s}</sub>`,com:(s,a,b)=>`min{${a}x<sub>${s}</sub>, ${b}y<sub>${s}</sub>}`};
 let ANIM=null,TRAIL=[],PREV=null;
-function remember(){if(Math.abs(pr()/eqPrice()-1)>1e-4)PREV={px:S.px,py:S.py}}
-function update(keep){if(!keep){TRAIL=[];if(ANIM){clearTimeout(ANIM);ANIM=null}}clampAll(S);EQ=null;sync();draw();table()}
-/* Tâtonnement: Der relative Preis von x steigt bei Überschussnachfrage nach x und sinkt bei Überschussangebot. */
+const lowestRatio=priceMin/priceMax,highestRatio=priceMax/priceMin;
+let runNote='';
+function remember(){PREV={px:S.px,py:S.py}}
+function update(keep){
+  if(!keep){TRAIL=[];runNote='';if(ANIM!==null){clearTimeout(ANIM);ANIM=null}}
+  clampAll(S);EQ=null;sync();draw();table();geometryHelp();
+}
+function priceAtLimit(direction){
+  return direction>0?pr()>=highestRatio*(1-1e-12):pr()<=lowestRatio*(1+1e-12);
+}
+function adjustmentControls(){
+  const target=eqPrice(),ratio=pr(),d=demand(ratio),direction=Math.sign(d.xA+d.xB-S.X);
+  const cleared=!noPositivePrice && clearsAt(ratio);
+  const limited=!cleared && priceAtLimit(direction);
+  const playing=ANIM!==null;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $('anim').disabled=!playing && (cleared||limited);
+  $('setEq').disabled=!canSetRatio(target)||allRatios||cleared;
+  $('setEq').style.display=S.val?'':'none';
+  $('speedWrap').style.display=playing||(!reduced&&!cleared&&!limited)?'':'none';
+  $('back').style.display=PREV&&(Math.abs(S.px-PREV.px)>1e-12||Math.abs(S.py-PREV.py)>1e-12)?'':'none';
+  if(reduced&&!playing)$('anim').textContent=tr('Einen Preisschritt zeigen','Show one price step');
+  let note;
+  if(allRatios)note=tr('Bei jedem positiven Preisverhältnis passen die Tauschpläne zusammen. Der Preis bleibt stehen. Drehe die Budgetgerade selbst und beobachte die Bündel.','Trade plans match at every positive price ratio, so prices stay still. Rotate the budget line yourself and observe the bundles.');
+  else if(cleared)note=tr('Beide Märkte sind geräumt. Verändere einen Preis, um die Anpassung von einem anderen Ausgangspunkt zu starten.','Both markets clear. Change a price to start the adjustment from another point.');
+  else if(limited)note=tr('Die Anzeigegrenze ist erreicht. Es besteht weiterhin ein Marktungleichgewicht.','The display limit has been reached. The markets still do not clear.');
+  else {
+    note=direction>0?tr('Die geplanten Käufe von x übersteigen die geplanten Verkäufe. Die Animation erhöht daher pₓ/pᵧ.','Planned purchases of x exceed planned sales. The animation raises pₓ/pᵧ.'):tr('Die geplanten Verkäufe von x übersteigen die geplanten Käufe. Die Animation senkt daher pₓ/pᵧ.','Planned sales of x exceed planned purchases. The animation lowers pₓ/pᵧ.');
+    if(S.val && adjustmentPointsAway(target)){
+      note+=' '+tr('Von diesem Startpreis führt die Anpassung vom positiven Gleichgewicht weg.','From this starting price the adjustment moves away from the positive equilibrium.');
+      if(canSetRatio(target))note+=' '+tr('Mit „Gleichgewichtiges Preisverhältnis einstellen“ kannst du direkt dorthin wechseln.','Use “Set equilibrium price ratio” to go there directly.');
+    }
+    if(noPositivePrice)note+=' '+tr('Das Gleichgewicht setzt einen Nullpreis voraus. Die Animation zeigt die Richtung und endet spätestens an der Anzeigegrenze.','Equilibrium requires a zero price. The animation shows the direction and stops at the display limit.');
+  }
+  if(runNote==='pause')note+=' '+tr('Die Animation pausiert nach 240 Schritten. Du kannst sie fortsetzen.','The animation pauses after 240 steps. You can continue it.');
+  $('animNote').textContent=note;
+}
 function startAnim(){
-  if(ANIM){clearTimeout(ANIM);ANIM=null;update(true);return}
-  const pe=eqPrice();if(!canSetRatio(pe)||allRatios||adjustmentPointsAway(pe))return;
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches){setRatio(pe);update();return}
-  TRAIL=[];remember();let lam=0.9,last=0,n=0;
+  if(ANIM!==null){clearTimeout(ANIM);ANIM=null;update(true);return}
+  if($('anim').disabled)return;
+  if(!PREV||TRAIL.length===0)remember();
+  TRAIL=[];runNote='';let count=0;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const step=()=>{
-    const d=demand(pr()),z=(d.xA+d.xB-S.X)/S.X;
+    ANIM=null;
+    const r=pr(),target=eqPrice(),d=demand(r),z=(d.xA+d.xB-S.X)/S.X;
+    if((!noPositivePrice&&clearsAt(r))||priceAtLimit(Math.sign(z))){update(true);return}
     TRAIL.push([d.xA,d.yA,S.X-d.xB,S.Y-d.yB]);
-    if(Math.abs(z)<2e-3||lam<1e-4||n++>300){setRatio(pe);ANIM=null;update(true);return}
-    if(last&&Math.sign(z)!==Math.sign(last))lam/=2;last=z;
-    setRatio(Math.max(priceMin/priceMax,Math.min(priceMax/priceMin,pr()*Math.exp(Math.max(-0.03,Math.min(0.03,lam*z))))));
-    ANIM=setTimeout(step,[200,120,70,40,20][+$('speed').value-1]);update(true);
+    const stepSize=Math.min(.06,Math.max(.006,Math.abs(z)));
+    let next=Math.min(highestRatio,Math.max(lowestRatio,r*Math.exp(Math.sign(z)*stepSize)));
+    // A finite display step must not skip a clearing price in the direction of adjustment.
+    if(canSetRatio(target) && (target-r)*(target-next)<=0)next=target;
+    setRatio(next);
+    if(!reduced && !clearsAt(pr()) && !priceAtLimit(Math.sign(z))){
+      if(++count<240)ANIM=setTimeout(step,[200,120,70,40,20][+$('speed').value-1]);
+      else runNote='pause';
+    }
+    update(true);
   };
-  ANIM=setTimeout(step,0);update(true);
+  step();
 }
 $('anim').addEventListener('click',startAnim);
 $('back').addEventListener('click',()=>{if(PREV){S.px=PREV.px;S.py=PREV.py;update()}});
@@ -362,7 +409,6 @@ function sync(){
   for(const t of TG)$('t-'+t.k).checked=!!S[t.k];
   $('s-tA').value=S.tA;$('s-tB').value=S.tB;
   for(const k of TXT)if(document.activeElement!==$('i-'+k))$('i-'+k).value=S[k];
-  $('setEq').style.display=S.val?'':'none';const pe=eqPrice(),canJump=canSetRatio(pe)&&!allRatios,canAnimate=canJump&&!adjustmentPointsAway(pe);$('anim').style.display=S.val&&canAnimate?'':'none';$('setEq').style.display=S.val&&canJump?'':'none';$('speedWrap').style.display=S.val&&canAnimate?'':'none';$('back').style.display=S.val&&PREV&&(Math.abs(S.px-PREV.px)>1e-9||Math.abs(S.py-PREV.py)>1e-9)?'':'none';
   document.documentElement.lang=LANG;
   const ST=[['lang','English','Deutsch'],['h1','Interaktive Edgeworthbox','Interactive Edgeworth Box'],   ['intro2','Die Edgeworthbox stellt eine Tauschökonomie mit zwei Personen und zwei Gütern dar. Sie zeigt, welche Tauschmöglichkeiten bestehen und wie sich über die Preise ein Wettbewerbsgleichgewicht ergibt. Durch Drehen der Budgetgerade lässt sich verfolgen, wie sich die Nachfrage ändert und bei welchem Preisverhältnis beide Märkte geräumt sind. Die Anfangsausstattung ω kann ebenfalls direkt in der Box verschoben werden; alle weiteren Größen werden in den Einstellungen festgelegt.','The Edgeworth box represents an exchange economy with two individuals and two goods. It shows which gains from trade exist and how a competitive equilibrium is reached through prices. Rotating the budget line shows how demand changes and at which price ratio both markets clear. The initial endowment ω can also be moved directly in the box; all other parameters are set in the settings.'],
    ['hSet','Einstellungen','Settings'],['lPreset','Beispiel laden','Load an example'],['sPrice','Preise','Prices'],['sShow','Anzeigen','Display'],['sEnd','Anfangsausstattungen','Initial endowments'],['sPref','Präferenzen','Preferences'],['sLab','Bezeichnungen','Labels'],
@@ -371,6 +417,7 @@ function sync(){
    ['nCD','Nachfrage und Gleichgewicht hängen von den Präferenzen und Anfangsausstattungen ab. Bei den Preisen kommt es aber nur auf das Preisverhältnis p<sub>x</sub>/p<sub>y</sub> an, nicht auf deren absolute Höhe: Verdoppelt man beide Preise, ändert sich nichts. Bei Cobb-Douglas-Präferenzen müssen sich die Exponenten nicht zu 1 addieren; für die Nachfrage zählt nur der Ausgabenanteil α/(α+β) bzw. γ/(γ+δ).','Demand and equilibrium depend on preferences and initial endowments. As far as prices are concerned, however, only the price ratio p<sub>x</sub>/p<sub>y</sub> matters, not the absolute price level: doubling both prices changes nothing. With Cobb-Douglas preferences the exponents need not sum to 1; demand only depends on the expenditure share α/(α+β) or γ/(γ+δ).'],
    ['foot','Erstellt von Christian Sander mit Unterstützung von Claude (Anthropic). Idee angeregt durch <a href="http://www.berndneumann.eu/project/ysidro.php">Ysidro – The Interactive Edgeworth-Box</a> von Bernd Neumann.<br>Die mit diesem Tool erstellten Grafiken dürfen unter der Lizenz <a href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a> frei verwendet werden, mit Namensnennung „Christian Sander“.<br>Die Zahl der Aufrufe wird anonym und ohne Cookies mit <a href="https://www.goatcounter.com">GoatCounter</a> erfasst.','Created by Christian Sander with the help of Claude (Anthropic). Idea inspired by <a href="http://www.berndneumann.eu/project/ysidro.php">Ysidro – The Interactive Edgeworth-Box</a> by Bernd Neumann.<br>Graphics created with this tool may be used freely under the <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> licence, with attribution to “Christian Sander”.<br>Page views are counted anonymously and without cookies using <a href="https://www.goatcounter.com">GoatCounter</a>.']];
   for(const [id,de,en] of ST)$(id).innerHTML=tr(de,en);
+  adjustmentControls();
   document.title=tr('Interaktive Edgeworthbox','Interactive Edgeworth Box');
   for(const o of document.querySelectorAll('.oSub'))o.textContent=tr('Perfekte Substitute','Perfect substitutes');
   for(const o of document.querySelectorAll('.oCom'))o.textContent=tr('Perfekte Komplemente','Perfect complements');
@@ -442,7 +489,9 @@ function draw(t){
     }else if(PA.t==='com'&&PB.t==='com'){
       const kA=PA.a/PA.b,kB=PB.a/PB.b;
       eff={region:x=>{const y1=kA*x,y2=Y-kB*(X-x);return [Math.max(0,Math.min(y1,y2)),Math.min(Y,Math.max(y1,y2))]}};
-      ccNote=tr('Bei zwei Personen mit perfekten Komplementen ist die Menge der Pareto-effizienten Allokationen eine Fläche.','With perfect complements on both sides, the set of Pareto-efficient allocations is an area.');
+      ccNote=cancelled(kA-kB,kA,kB)&&cancelled(Y-kA*X,Y,kA*X)
+        ?tr('Die beiden Knickstrahlen fallen hier zusammen. Die Pareto-effizienten Allokationen liegen auf dieser Linie.','Here the two kink rays coincide. The Pareto-efficient allocations lie on that line.')
+        :tr('Bei zwei Personen mit perfekten Komplementen ist die Menge der Pareto-effizienten Allokationen eine Fläche.','With perfect complements on both sides, the set of Pareto-efficient allocations is an area.');
     }else if(PA.t==='sub'&&PB.t==='sub'&&Math.abs(PA.a/PA.b-PB.a/PB.b)<1e-9){
       eff={region:x=>[0,Y]};
       ccNote=tr('Beide Personen haben dieselbe Grenzrate der Substitution: Jede Allokation in der Box ist Pareto-effizient.','Both individuals have the same marginal rate of substitution: every allocation in the box is Pareto efficient.');
@@ -503,14 +552,18 @@ function draw(t){
   o+=`</g>`+ccOut;
   if(S.opt){
     const cl=(v,M)=>Math.min(M,Math.max(0,v)),inA=d.xA<=X+1e-9&&d.yA<=Y+1e-9,ax=cl(d.xA,X),ay=cl(d.yA,Y),bx=cl(X-d.xB,X),by=cl(Y-d.yB,Y),inB=d.xB<=X+1e-9&&d.yB<=Y+1e-9;
+    if(inA&&inB&&clearsAt(pr())){
+      o+=`<rect x="${px(ax)-8}" y="${py(ay)-8}" width="16" height="16" fill="var(--b)"/><circle cx="${px(ax)}" cy="${py(ay)}" r="4.5" fill="var(--a)" stroke="var(--panel)" stroke-width="1"/>`;
+    }else{
     o+=inA?`<circle cx="${px(ax)}" cy="${py(ay)}" r="6" fill="var(--a)"/>`:`<circle cx="${px(ax)}" cy="${py(ay)}" r="6" fill="var(--panel)" stroke="var(--a)" stroke-width="2.5"><title>${tr('Optimum liegt außerhalb der Box','Optimum lies outside the box')}</title></circle>`;
     o+=inB?`<rect x="${px(bx)-6}" y="${py(by)-6}" width="12" height="12" fill="var(--b)"/>`:`<rect x="${px(bx)-6}" y="${py(by)-6}" width="12" height="12" fill="var(--panel)" stroke="var(--b)" stroke-width="2.5"><title>${tr('Optimum liegt außerhalb der Box','Optimum lies outside the box')}</title></rect>`;
+    }
   }
   if(S.bl&&main){
     const p=pr();
     o+=`<path id="blh" d="${P([[-S.X,S.ya+p*S.X+p*S.xa],[2*S.X,S.ya-p*(2*S.X-S.xa)]])}" stroke="transparent" stroke-width="18" fill="none" clip-path="url(#cl)" style="cursor:grab"><title>${tr('Budgetgerade drehen','Rotate budget line')}</title></path>`;
   }
-  o+=`<circle id="w" cx="${px(S.xa)}" cy="${py(S.ya)}" r="9" fill="var(--panel)" stroke="var(--ink)" stroke-width="3" style="cursor:grab"/>`;
+  o+=`<circle id="w" cx="${px(S.xa)}" cy="${py(S.ya)}" r="9" fill="${S.opt&&Math.hypot(px(S.xa)-px(d.xA),py(S.ya)-py(d.yA))<9?'none':'var(--panel)'}" stroke="var(--ink)" stroke-width="3" style="cursor:grab"/>`;
   o+=`<circle cx="${px(S.xa)}" cy="${py(S.ya)}" r="22" fill="transparent" id="wh" style="cursor:grab"/>`;
   // Beschriftungen ohne Überlappung platzieren
   const placed=[],hit=(a,b)=>!(a[2]<b[0]||b[2]<a[0]||a[3]<b[1]||b[3]<a[1]);
@@ -549,6 +602,52 @@ svg.addEventListener('touchstart',e=>{if(isHandle(e.target))e.preventDefault()},
 svg.addEventListener('touchmove',e=>{if(drag)e.preventDefault()},{passive:false});
 const end=()=>{drag=false};svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
 
+function geometryHelp(){
+  const A=PR('A'),B=PR('B'),both=A.t==='com'&&B.t==='com';
+  const hasKink=A.t==='com'||B.t==='com';
+  const help=$('geometryHelp');help.hidden=!hasKink;
+  if(!hasKink)return;
+  $('geometryTitle').textContent=tr('Knickpunkte und Gleichgewicht ablesen','Reading kinks and equilibrium');
+  const paragraphs=[];
+  const point=(x,y)=>'('+fmt(x,4)+tr('; ', ', ')+fmt(y,4)+')';
+  const msg=(de,en)=>paragraphs.push(tr(de,en));
+  if(both){
+    msg('Bei positiven Preisen wählt jede Person den Knick ihrer höchsten erreichbaren Indifferenzkurve. Vom Gut auf dem flachen oder senkrechten Ast könnte sie etwas abgeben und mit dem Erlös ihr Bündel verbessern. A liest von links unten, B von rechts oben ab.','At positive prices each person chooses the kink of their highest attainable indifference curve. On either arm they could sell some of the surplus good and spend the proceeds to improve their bundle. Read A from the bottom left and B from the top right.');
+    msg('Ein Punkt auf nur einem Knick kann Pareto-effizient sein. Für ein Walras-Gleichgewicht mit zwei positiven Preisen müssen bei zwei Leontief-Personen jedoch beide optimalen Knickbündel zusammenpassen.',
+        'An allocation on just one kink can be Pareto efficient. For a Walrasian equilibrium with two positive prices and two Leontief consumers, both optimal kink bundles must fit together.');
+    const d=demand(pr());
+    if(S.val){
+      if(!noPositivePrice&&clearsAt(pr())){
+        msg(`A wählt ${point(d.xA,d.yA)}, B wählt ${point(d.xB,d.yB)}. Zusammen sind das genau die verfügbaren Mengen. Deshalb liegen die beiden Knicke am selben Ort in der Box.`,
+            `A chooses ${point(d.xA,d.yA)} and B chooses ${point(d.xB,d.yB)}. Together they use exactly the available quantities, so both kinks occupy the same point in the box.`);
+      }else if(noPositivePrice){
+        for(const free of freeGoods){
+          const yFree=free==='y',slopeA=A.a/A.b,slopeB=B.a/B.b;
+          const minA=yFree?slopeA*S.xa:S.ya/slopeA,minB=yFree?slopeB*S.xb:S.yb/slopeB;
+          const spare=(yFree?S.Y:S.X)-minA-minB;
+          const a=yFree?point(S.xa,minA):point(minA,S.ya);
+          const b=yFree?point(S.xb,S.Y-minA):point(S.X-minA,S.yb);
+          if(spare>1e-10*(yFree?S.Y:S.X))
+            msg(`Wenn ${free} kostenlos ist, ist etwa A ${a}, B ${b} ein Gleichgewicht. A sitzt am Knick. B erhält den Rest des freien Guts und liegt auf einem Ast derselben Indifferenzkurve. B könnte den Überschuss abgeben, ohne Nutzen zu verlieren.`,
+                `With ${free} free, one equilibrium gives A ${a} and B ${b}. A is at the kink. B receives the rest of the free good and lies on an arm of the same indifference curve. Giving away the surplus would leave B just as well off.`);
+          else msg(`Bei einem Preis von null für ${free} reicht der Bestand hier genau für beide Knickbündel: A ${a}, B ${b}.`,`At a zero price for ${free} the total supply in this example exactly covers the two kink bundles: A ${a}, B ${b}.`);
+        }
+      }else msg('Bei den eingestellten Preisen liegen die beiden gewünschten Knicke an verschiedenen Punkten. Die beiden Kauf- und Verkaufspläne lassen sich so noch nicht gleichzeitig erfüllen.','At the current prices the two desired kinks occupy different points. The two trade plans cannot both be fulfilled.');
+    }
+  }else{
+    const kink=PN(A.t==='com'?'nA':'nB'),other=PN(A.t==='com'?'nB':'nA');
+    msg(`${kink} hat perfekte Komplemente. Bei positiven Preisen liegt das optimale Bündel am Knick. ${other} hat einen anderen Präferenztyp. Im Gleichgewicht müssen beide mit ihren Kauf- und Verkaufsplänen genau dieselbe Allokation erreichen.`,
+        `${kink} has perfect complements and chooses a kink at positive prices. ${other} has different preferences. In equilibrium both trade plans must give the same allocation.`);
+    const Q=A.t==='com'?B:A;
+    if(Q.t==='sub'){
+      const d=demand(pr()),indifferent=A.t==='com'?d.indB:d.indA;
+      if(indifferent)msg(`Für ${other} haben Budgetgerade und lineare Indifferenzkurve dieselbe Steigung. Jedes bezahlbare Bündel auf der Budgetgeraden ist optimal. Die Box zeigt das markträumende Bündel, sofern es eines gibt.`,`For ${other} the budget line and linear indifference curve have the same slope. Every nonnegative bundle on the budget line is optimal. The box selects a clearing bundle when one exists.`);
+      else msg(`${other} hat geradlinige Indifferenzkurven. Beim eingestellten Preis bringt eines der Güter mehr Nutzen pro Geldeinheit. Das Einkommen fließt vollständig in dieses Gut.`,`${other} has straight indifference curves. At these prices one good yields more utility per unit of spending, so all income is spent on that good.`);
+    }else msg(`${other} hat Cobb-Douglas-Präferenzen. Bei positivem Einkommen berührt die Budgetgerade im Optimum eine glatte Indifferenzkurve.`,`${other} has Cobb–Douglas preferences. With positive income the budget line is tangent to a smooth indifference curve at the optimum.`);
+  }
+  if(S.ic0||S.ic1)msg('Die dünnen Kurven gehören zur Anfangsausstattung ω, die kräftigen zu den gewünschten Bündeln. Beim Vergleich der Knicke kommt es darauf an, welches Nutzenniveau du betrachtest.','Thin curves pass through the endowment ω. Bold curves pass through the desired bundles. Compare kinks at the relevant utility level.');
+  $('geometryText').innerHTML=paragraphs.map(p=>'<p>'+p+'</p>').join('');
+}
 /* ---------- Tabelle ---------- */
 function table(){
   const d=demand(pr()),zx=d.xA+d.xB-S.X,zy=d.yA+d.yB-S.Y,pe=eqPrice();
@@ -569,7 +668,7 @@ function table(){
      `At ${ps} there is excess ${zx>0?'demand':'supply'} of ${quantity(a)} for ${X} and excess ${zy>0?'demand':'supply'} of ${quantity(b)} for ${Y}.`)
      +(isFinite(pe)?` ${tr('Gleichgewichtiges Preisverhältnis','Equilibrium price ratio')}: p<sub>x</sub>/p<sub>y</sub> = ${priceText(pe)}.`:' '+noEqText())+` ${tr('Walras-Gesetz',"Walras' law")}: ${tr('Der Wert der Überschussnachfrage ist null','the value of excess demand is zero')}, p<sub>x</sub>·z<sub>x</sub> + p<sub>y</sub>·z<sub>y</sub> = ${fmt(S.px*zx)} ${S.py*zy<0?'−':'+'} ${fmt(Math.abs(S.py*zy))} = ${fmt(S.px*zx+S.py*zy)} ${tr('(z: Überschussnachfrage, negativ bei Überschussangebot).','(z: excess demand, negative for excess supply).')}`;
   if(Number.isFinite(pe)&&!canSetRatio(pe))s+=' '+tr('Dieses Verhältnis liegt außerhalb des einstellbaren Preisbereichs.','This ratio is outside the adjustable price range.');
-  else if(adjustmentPointsAway(pe))s+=' '+tr('Eine Preisanpassung nach der Überschussnachfrage führt von hier aus vom angegebenen positiven Gleichgewicht weg.','Starting here, price adjustment in the direction of excess demand moves away from the indicated positive equilibrium.');
+
   const ind=[d.indA&&PN('nA'),d.indB&&PN('nB')].filter(Boolean);
   if(ind.length)s+=' '+tr(`${ind.join(' und ')} ${ind.length>1?'sind':'ist'} bei diesem Preisverhältnis indifferent zwischen allen Bündeln auf der Budgetgeraden; angezeigt ist das Bündel, das den Markt möglichst räumt.`,`At this price ratio ${ind.join(' and ')} ${ind.length>1?'are':'is'} indifferent between all bundles on the budget line; the bundle shown is the one that clears the market as far as possible.`);}
   if(S.val&&S.opt&&(d.xA>S.X||d.yA>S.Y||d.xB>S.X||d.yB>S.Y))s+=' '+tr('Hinweis: Mindestens ein gewünschtes Konsumbündel liegt außerhalb der Box.','Note: at least one desired bundle lies outside the box.');

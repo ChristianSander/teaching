@@ -178,6 +178,7 @@ function clampAll(S){
 const START=fromURL();let S={...START};
 const $=id=>document.getElementById(id);
 const pr=()=>S.px/S.py;
+const priceText=v=>v.toLocaleString(tr('de-DE','en-US'),{maximumSignificantDigits:8});
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PN=k=>{const n=esc(S[k]);return n.length<=2?'Person '+n:n}, GN=k=>{const n=esc(S[k]);return n.length<=2?tr('Gut ','Good ')+n:n};
 const fmt=(v,d=2)=>Number.isFinite(v)?(Math.abs(v)<0.5*10**-d?0:v).toLocaleString(tr('de-DE','en-US'),{minimumFractionDigits:0,maximumFractionDigits:d}):'–';
@@ -192,7 +193,7 @@ function ymin(P,u,x){ // kleinstes y mit u(x,y) >= u
   return x<=0?Infinity:(u/x**P.a)**(1/P.b);
 }
 function dem(P,p,m){ // Marshallsche Nachfrage, p = px/py, m in Einheiten von y
-  if(P.t==='sub'){const r=P.a/P.b;if(Math.abs(p/r-1)<1e-3)return {x:NaN,y:NaN,ind:1};return p<r?{x:m/p,y:0}:{x:0,y:m}}
+  if(P.t==='sub'){const r=P.a/P.b;if(Math.abs(p/r-1)<=64*Number.EPSILON)return {x:NaN,y:NaN,ind:1};return p<r?{x:m/p,y:0}:{x:0,y:m}}
   if(P.t==='com')return {x:P.b*m/(P.b*p+P.a),y:P.a*m/(P.b*p+P.a)};
   const s=P.a/(P.a+P.b);return {x:s*m/p,y:(1-s)*m};
 }
@@ -205,23 +206,77 @@ function demand(p){
   return {mA,mB,xA:A.x,yA:A.y,xB:B.x,yB:B.y,xb,yb,indA:!!A.ind,indB:!!B.ind};
 }
 const uA=(x,y)=>U(PR('A'),x,y), uB=(x,y)=>U(PR('B'),x,y);
-let EQ=null;
+let EQ=null, allRatios=false, noPositivePrice=false, freeGoods=[];
+const priceMin=0.01, priceMax=100;
+function canSetRatio(r){
+  return Number.isFinite(r) && r>=priceMin/priceMax && r<=priceMax/priceMin;
+}
+function setRatio(r){
+  if(!canSetRatio(r))return;
+  S.py=Math.max(priceMin,priceMin/r,Math.min(S.py,priceMax,priceMax/r));
+  S.px=r*S.py;
+}
+function marketClears(excess,total){
+  return Math.abs(excess)<=1e-10*total;
+}
+function clearsAt(r){
+  const d=demand(r);
+  return marketClears(d.xA+d.xB-S.X,S.X) && marketClears(d.yA+d.yB-S.Y,S.Y);
+}
+function noEqText(){
+  if(!noPositivePrice)return tr('Im geprüften Preisbereich wurde kein markträumendes Preisverhältnis gefunden.','No market-clearing ratio was found in the price range searched.');
+  const prices=freeGoods.map(g=>'p<sub>'+g+'</sub> = 0').join(tr(' oder ',' or '));
+  return tr('Kein Gleichgewicht mit zwei positiven Preisen. Mögliche Gleichgewichtspreise (der jeweils andere Preis ist positiv): ',
+            'No equilibrium with two positive prices. Equilibrium boundary prices (the other price is positive): ')+prices+'.';
+}
+function cancelled(sum,v,w){
+  return Math.abs(sum)<=32*Number.EPSILON*(Math.abs(v)+Math.abs(w));
+}
+function leontiefPrice(A,B){
+  const kA=A.a/A.b,kB=B.a/B.b;
+  // Net demand for x is d_i / (r + k_i), where r = px/py.
+  const gap=(x,y,k)=>cancelled(y-k*x,y,k*x)?0:y-k*x;
+  const dA=gap(S.xa,S.ya,kA),dB=gap(S.xb,S.yb,kB);
+  const slope=dA+dB,offset=dA*kB+dB*kA;
+  const flat=cancelled(slope,dA,dB),zeroOffset=cancelled(offset,dA*kB,dB*kA);
+  if(flat && zeroOffset){allRatios=true;return pr();}
+  if(!flat && !zeroOffset && -offset/slope>0)return -offset/slope;
+  noPositivePrice=true;
+  // At py=0, feasibility requires sum(y_i) >= sum(k_i*x_i); analogously for px=0.
+  if(slope>=0 || flat)freeGoods.push('y');
+  if(offset<=0 || zeroOffset)freeGoods.push('x');
+  return NaN;
+}
 function eqPrice(){
   if(EQ!==null)return EQ;
+  allRatios=false;noPositivePrice=false;freeGoods=[];
   const z=p=>{const d=demand(p);return d.xA+d.xB-S.X};
+  const A=PR('A'),B=PR('B');
+  if(A.t==='com'&&B.t==='com')return EQ=leontiefPrice(A,B);
   const kinks=['A','B'].map(PR).filter(P=>P.t==='sub').map(P=>P.a/P.b);
-  for(const r of kinks)if(Math.abs(z(r))<1e-7)return EQ=r;
-  let prev=null,pp=null,best=1,bz=Infinity;
-  for(let i=0;i<=240;i++){
-    const p=10**(-3+6*i/240),v=z(p),av=Math.abs(v);
-    if(av<bz-1e-9||(av<=bz+1e-9&&Math.abs(Math.log(p))<Math.abs(Math.log(best)))){bz=Math.min(bz,av);best=p}
-    if(prev!==null&&prev>1e-9&&v<=1e-9){
-      let lo=pp,hi=p;for(let k=0;k<70;k++){const m=Math.sqrt(lo*hi);if(z(m)>0)lo=m;else hi=m}
-      const pm=Math.sqrt(lo*hi);for(const r of kinks)if(Math.abs(Math.log(pm/r))<1e-3)return EQ=r;return EQ=pm;
+  for(const r of kinks)if(clearsAt(r))return EQ=r;
+  // Cover the full range attainable with either price in [0.01,100].
+  let previous=null,previousZ=0;
+  for(let i=0;i<=320;i++){
+    const r=10**(-4+8*i/320),excess=z(r);
+    if(clearsAt(r))return EQ=r;
+    if(previous!==null && Math.sign(previousZ)!==Math.sign(excess)){
+      let lo=previous,hi=r;
+      for(let j=0;j<70;j++){
+        const mid=Math.sqrt(lo*hi);
+        if(Math.sign(z(mid))===Math.sign(previousZ))lo=mid;else hi=mid;
+      }
+      const root=Math.sqrt(lo*hi);
+      if(clearsAt(root))return EQ=root;
     }
-    prev=v;pp=p;
+    previous=r;previousZ=excess;
   }
-  return EQ=best;
+  return EQ=NaN;
+}
+function adjustmentPointsAway(pe){
+  if(!Number.isFinite(pe)||allRatios||clearsAt(pr()))return false;
+  const d=demand(pr());
+  return (pe-pr())*(d.xA+d.xB-S.X)<0;
 }
 
 /* ---------- Bedienelemente ---------- */
@@ -267,7 +322,7 @@ $('lang').addEventListener('click',()=>{const was=LANG;LANG=LANG==='de'?'en':'de
   update()});
 if(/googleusercontent|googlesites/.test(location.hostname))$('shareWrap').style.display='none';
 for(const k of ['tA','tB'])$('s-'+k).addEventListener('change',e=>{S[k]=e.target.value;update()});
-$('setEq').addEventListener('click',()=>{remember();S.px=+(eqPrice()*S.py).toFixed(4);update()});
+$('setEq').addEventListener('click',()=>{if(!canSetRatio(eqPrice())||allRatios)return;remember();setRatio(eqPrice());update()});
 for(const k of TXT)$('i-'+k).addEventListener('input',e=>{S[k]=e.target.value.slice(0,30)||DEF[k];update()});
 $('copy').addEventListener('click',async()=>{
   const inp=$('link');inp.select();
@@ -282,15 +337,15 @@ function update(keep){if(!keep){TRAIL=[];if(ANIM){clearTimeout(ANIM);ANIM=null}}
 /* Tâtonnement: Der relative Preis von x steigt bei Überschussnachfrage nach x und sinkt bei Überschussangebot. */
 function startAnim(){
   if(ANIM){clearTimeout(ANIM);ANIM=null;update(true);return}
-  const pe=eqPrice();
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches){S.px=+(pe*S.py).toFixed(4);update();return}
+  const pe=eqPrice();if(!canSetRatio(pe)||allRatios||adjustmentPointsAway(pe))return;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){setRatio(pe);update();return}
   TRAIL=[];remember();let lam=0.9,last=0,n=0;
   const step=()=>{
     const d=demand(pr()),z=(d.xA+d.xB-S.X)/S.X;
     TRAIL.push([d.xA,d.yA,S.X-d.xB,S.Y-d.yB]);
-    if(Math.abs(z)<2e-3||lam<1e-4||n++>300){S.px=+(pe*S.py).toFixed(4);ANIM=null;update(true);return}
+    if(Math.abs(z)<2e-3||lam<1e-4||n++>300){setRatio(pe);ANIM=null;update(true);return}
     if(last&&Math.sign(z)!==Math.sign(last))lam/=2;last=z;
-    S.px=Math.min(100,Math.max(0.01,S.px*Math.exp(Math.max(-0.03,Math.min(0.03,lam*z)))));
+    setRatio(Math.max(priceMin/priceMax,Math.min(priceMax/priceMin,pr()*Math.exp(Math.max(-0.03,Math.min(0.03,lam*z))))));
     ANIM=setTimeout(step,[200,120,70,40,20][+$('speed').value-1]);update(true);
   };
   ANIM=setTimeout(step,0);update(true);
@@ -300,13 +355,14 @@ $('back').addEventListener('click',()=>{if(PREV){S.px=PREV.px;S.py=PREV.py;updat
 function sync(){
   for(const c of CT){
     const r=$('r-'+c.k),n=$('n-'+c.k),mx=typeof c.max==='function'?c.max():c.max;
-    r.min=c.min;r.max=mx;r.step=c.st;r.value=S[c.k];$('l-'+c.k).innerHTML=c.l();
-    n.min=c.min;n.max=mx;n.value=+S[c.k].toFixed(c.d||2);
+    const isPrice=c.k==='px'||c.k==='py';
+    r.min=isPrice?Math.min(c.min,S[c.k]):c.min;r.max=isPrice?Math.max(mx,S[c.k]):mx;r.step=isPrice?'any':c.st;r.value=S[c.k];$('l-'+c.k).innerHTML=c.l();
+    n.min=isPrice?priceMin:c.min;n.max=isPrice?priceMax:mx;if(isPrice)n.step='any';n.value=isPrice?+S[c.k].toPrecision(12):+S[c.k].toFixed(c.d||2);
   }
   for(const t of TG)$('t-'+t.k).checked=!!S[t.k];
   $('s-tA').value=S.tA;$('s-tB').value=S.tB;
   for(const k of TXT)if(document.activeElement!==$('i-'+k))$('i-'+k).value=S[k];
-  $('setEq').style.display=S.val?'':'none';$('anim').style.display=S.val?'':'none';$('speedWrap').style.display=S.val?'':'none';$('back').style.display=S.val&&PREV&&(Math.abs(S.px-PREV.px)>1e-9||Math.abs(S.py-PREV.py)>1e-9)?'':'none';
+  $('setEq').style.display=S.val?'':'none';const pe=eqPrice(),canJump=canSetRatio(pe)&&!allRatios,canAnimate=canJump&&!adjustmentPointsAway(pe);$('anim').style.display=S.val&&canAnimate?'':'none';$('setEq').style.display=S.val&&canJump?'':'none';$('speedWrap').style.display=S.val&&canAnimate?'':'none';$('back').style.display=S.val&&PREV&&(Math.abs(S.px-PREV.px)>1e-9||Math.abs(S.py-PREV.py)>1e-9)?'':'none';
   document.documentElement.lang=LANG;
   const ST=[['lang','English','Deutsch'],['h1','Interaktive Edgeworthbox','Interactive Edgeworth Box'],   ['intro2','Die Edgeworthbox stellt eine Tauschökonomie mit zwei Personen und zwei Gütern dar. Sie zeigt, welche Tauschmöglichkeiten bestehen und wie sich über die Preise ein Wettbewerbsgleichgewicht ergibt. Durch Drehen der Budgetgerade lässt sich verfolgen, wie sich die Nachfrage ändert und bei welchem Preisverhältnis beide Märkte geräumt sind. Die Anfangsausstattung ω kann ebenfalls direkt in der Box verschoben werden; alle weiteren Größen werden in den Einstellungen festgelegt.','The Edgeworth box represents an exchange economy with two individuals and two goods. It shows which gains from trade exist and how a competitive equilibrium is reached through prices. Rotating the budget line shows how demand changes and at which price ratio both markets clear. The initial endowment ω can also be moved directly in the box; all other parameters are set in the settings.'],
    ['hSet','Einstellungen','Settings'],['lPreset','Beispiel laden','Load an example'],['sPrice','Preise','Prices'],['sShow','Anzeigen','Display'],['sEnd','Anfangsausstattungen','Initial endowments'],['sPref','Präferenzen','Preferences'],['sLab','Bezeichnungen','Labels'],
@@ -328,7 +384,7 @@ function sync(){
     `<div class="mrow" style="--c:var(${c})"><div class="mtop"><b>${PN(k)}</b><span>${TN[t]}</span></div><div class="mu">u<sub>${p}</sub> = ${UFN(t,p,a,b)}</div><div class="mw">${tr('Anfangsausstattung','Initial endowment')} ω<sub>${p}</sub> = ${wt(x,y)}</div></div>`).join('');
   for(const p of ['A','B']){$('pp-'+p).innerHTML=PN('n'+p);$('pe-'+p).innerHTML=PN('n'+p)}
   const q=new URLSearchParams();
-  for(const k of NUM)q.set(k,+S[k].toFixed(4));
+  for(const k of NUM)q.set(k,S[k]);
   q.set('tA',S.tA);q.set('tB',S.tB);q.set('lang',LANG);
   for(const k of FLAGS)q.set(k,S[k]);
   for(const k of TXT)if(S[k]!==DEF[k])q.set(k,S[k]);
@@ -427,9 +483,10 @@ function draw(t){
   if(S.bl)o+=line(pr(),'var(--ink)');
   for(const t of TRAIL)o+=`<circle cx="${px(t[0])}" cy="${py(t[1])}" r="2.6" fill="var(--a)" opacity=".35"/><rect x="${px(t[2])-2.4}" y="${py(t[3])-2.4}" width="4.8" height="4.8" fill="var(--b)" opacity=".35"/>`;
   if(S.eq){
-    const pe=eqPrice(),e=demand(pe);
+    const pe=eqPrice();if(isFinite(pe)){const e=demand(pe);
     o+=line(pe,'var(--eq)',1);
-    o+=`<circle cx="${px(e.xA)}" cy="${py(e.yA)}" r="8" fill="none" stroke="var(--eq)" stroke-width="3"/>`;
+    o+=`<circle cx="${px(e.xA)}" cy="${py(e.yA)}" r="8" fill="none" stroke="var(--eq)" stroke-width="3"/>`;}
+    else ccNote=(ccNote?ccNote+' ':'')+noEqText();
   }
   const LAB=[];
   if(S.arr){
@@ -496,19 +553,23 @@ const end=()=>{drag=false};svg.addEventListener('pointerup',end);svg.addEventLis
 function table(){
   const d=demand(pr()),zx=d.xA+d.xB-S.X,zy=d.yA+d.yB-S.Y,pe=eqPrice();
   $('vals').style.display=S.val?'':'none';
-  const zc=v=>Math.abs(v)<0.005?'<span class="ok">0</span>':`<span class="bad">${fmt(v)}</span>`;
+  const quantity=v=>Math.abs(v)>0 && Math.abs(v)<0.005?v.toLocaleString(tr('de-DE','en-US'),{maximumSignificantDigits:3}):fmt(v);
+  const zc=(v,total)=>marketClears(v,total)?'<span class="ok">0</span>':`<span class="bad">${quantity(v)}</span>`;
   const row=(n,m,x,y,nx,ny,u0,u1,c='')=>`<tr class="${c}"><td>${n}</td><td>${m}</td><td>${x}</td><td>${y}</td><td>${nx}</td><td>${ny}</td><td>${u0}</td><td>${u1}</td></tr>`;
   const gx=esc(S.gx),gy=esc(S.gy);$('th').innerHTML=`<tr><th></th><th>${tr('Einkommen','Income')} I</th><th>${tr('Nachfrage','Demand')} ${gx}</th><th>${tr('Nachfrage','Demand')} ${gy}</th><th>${tr('Nettonachfrage','Net demand')} ${gx}</th><th>${tr('Nettonachfrage','Net demand')} ${gy}</th><th>${tr('Nutzen bei ω','Utility at ω')}</th><th>${tr('Nutzen bei Nachfrage','Utility at demand')}</th></tr>`;
   $('tb').innerHTML=row(PN('nA'),fmt(S.py*d.mA),fmt(d.xA),fmt(d.yA),fmt(d.xA-S.xa),fmt(d.yA-S.ya),fmt(uA(S.xa,S.ya)),fmt(uA(d.xA,d.yA)))
     +row(PN('nB'),fmt(S.py*d.mB),fmt(d.xB),fmt(d.yB),fmt(d.xB-d.xb),fmt(d.yB-d.yb),fmt(uB(d.xb,d.yb)),fmt(uB(d.xB,d.yB)))
-    +row(`${tr('Überschussnachfrage z','Excess demand z')}<br><span class="zn">${tr('negativ = Überschussangebot','negative = excess supply')}</span>`,'',zc(zx),zc(zy),'','','','','sum');
+    +row(`${tr('Überschussnachfrage z','Excess demand z')}<br><span class="zn">${tr('negativ = Überschussangebot','negative = excess supply')}</span>`,'',zc(zx,S.X),zc(zy,S.Y),'','','','','sum');
   let s;
   if(!S.val)s=tr('Die Zahlenwerte sind ausgeblendet. Nachfrage und Gleichgewicht lassen sich so zunächst selbst berechnen und anschließend in der Grafik überprüfen.','Numbers are hidden. Compute demand and the equilibrium yourself and then check your result in the diagram.');
-  else{const X=GN('gx'),Y=GN('gy'),a=Math.abs(zx),b=Math.abs(zy),ps=`p<sub>x</sub> = ${fmt(S.px,3)} ${tr('und','and')} p<sub>y</sub> = ${fmt(S.py,3)}`;
-  if(Math.abs(zx)<0.005)s=tr(`Bei ${ps} sind beide Märkte geräumt: Das ist das Walras-Gleichgewicht.`,`At ${ps} both markets clear: this is the Walrasian equilibrium.`);
-  else s=tr(`Bei ${ps} gibt es bei ${X} ${zx>0?'eine Überschussnachfrage':'ein Überschussangebot'} von ${fmt(a)} und bei ${Y} ${zy>0?'eine Überschussnachfrage':'ein Überschussangebot'} von ${fmt(b)}. Der Preis von ${X} ist also relativ zu ${zx>0?'niedrig':'hoch'}, der von ${Y} relativ zu ${zx>0?'hoch':'niedrig'}.`,
-     `At ${ps} there is excess ${zx>0?'demand':'supply'} of ${fmt(a)} for ${X} and excess ${zy>0?'demand':'supply'} of ${fmt(b)} for ${Y}. So the price of ${X} is relatively too ${zx>0?'low':'high'} and the price of ${Y} relatively too ${zx>0?'high':'low'}.`)
-     +` ${tr('Gleichgewichtiges Preisverhältnis','Equilibrium price ratio')}: p<sub>x</sub>/p<sub>y</sub> = ${fmt(pe,3)}. ${tr('Walras-Gesetz',"Walras' law")}: ${tr('Der Wert der Überschussnachfrage ist null','the value of excess demand is zero')}, p<sub>x</sub>·z<sub>x</sub> + p<sub>y</sub>·z<sub>y</sub> = ${fmt(S.px*zx)} ${S.py*zy<0?'−':'+'} ${fmt(Math.abs(S.py*zy))} = ${fmt(S.px*zx+S.py*zy)} ${tr('(z: Überschussnachfrage, negativ bei Überschussangebot).','(z: excess demand, negative for excess supply).')}`;
+  else{const X=GN('gx'),Y=GN('gy'),a=Math.abs(zx),b=Math.abs(zy),ps=`p<sub>x</sub> = ${priceText(S.px)} ${tr('und','and')} p<sub>y</sub> = ${priceText(S.py)}`;
+  if(allRatios)s=tr('Bei jedem positiven Preisverhältnis sind beide Märkte geräumt. Die Grafik zeigt die Allokation zum aktuell eingestellten Preisverhältnis.','Both markets clear at every positive price ratio. The diagram shows the allocation at the current ratio.');
+  else if(!noPositivePrice && clearsAt(pr()))s=tr(`Bei ${ps} sind beide Märkte geräumt: Das ist das Walras-Gleichgewicht.`,`At ${ps} both markets clear: this is the Walrasian equilibrium.`);
+  else s=tr(`Bei ${ps} gibt es bei ${X} ${zx>0?'eine Überschussnachfrage':'ein Überschussangebot'} von ${quantity(a)} und bei ${Y} ${zy>0?'eine Überschussnachfrage':'ein Überschussangebot'} von ${quantity(b)}.`,
+     `At ${ps} there is excess ${zx>0?'demand':'supply'} of ${quantity(a)} for ${X} and excess ${zy>0?'demand':'supply'} of ${quantity(b)} for ${Y}.`)
+     +(isFinite(pe)?` ${tr('Gleichgewichtiges Preisverhältnis','Equilibrium price ratio')}: p<sub>x</sub>/p<sub>y</sub> = ${priceText(pe)}.`:' '+noEqText())+` ${tr('Walras-Gesetz',"Walras' law")}: ${tr('Der Wert der Überschussnachfrage ist null','the value of excess demand is zero')}, p<sub>x</sub>·z<sub>x</sub> + p<sub>y</sub>·z<sub>y</sub> = ${fmt(S.px*zx)} ${S.py*zy<0?'−':'+'} ${fmt(Math.abs(S.py*zy))} = ${fmt(S.px*zx+S.py*zy)} ${tr('(z: Überschussnachfrage, negativ bei Überschussangebot).','(z: excess demand, negative for excess supply).')}`;
+  if(Number.isFinite(pe)&&!canSetRatio(pe))s+=' '+tr('Dieses Verhältnis liegt außerhalb des einstellbaren Preisbereichs.','This ratio is outside the adjustable price range.');
+  else if(adjustmentPointsAway(pe))s+=' '+tr('Eine Preisanpassung nach der Überschussnachfrage führt von hier aus vom angegebenen positiven Gleichgewicht weg.','Starting here, price adjustment in the direction of excess demand moves away from the indicated positive equilibrium.');
   const ind=[d.indA&&PN('nA'),d.indB&&PN('nB')].filter(Boolean);
   if(ind.length)s+=' '+tr(`${ind.join(' und ')} ${ind.length>1?'sind':'ist'} bei diesem Preisverhältnis indifferent zwischen allen Bündeln auf der Budgetgeraden; angezeigt ist das Bündel, das den Markt möglichst räumt.`,`At this price ratio ${ind.join(' and ')} ${ind.length>1?'are':'is'} indifferent between all bundles on the budget line; the bundle shown is the one that clears the market as far as possible.`);}
   if(S.val&&S.opt&&(d.xA>S.X||d.yA>S.Y||d.xB>S.X||d.yB>S.Y))s+=' '+tr('Hinweis: Mindestens ein gewünschtes Konsumbündel liegt außerhalb der Box.','Note: at least one desired bundle lies outside the box.');

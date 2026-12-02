@@ -52,7 +52,7 @@ details>div{padding:2px 0 14px}
 .preset{margin-bottom:12px}.preset label{font-size:14px;color:var(--mute)}
 .model{border:1px solid var(--line);border-radius:8px;margin:0 0 14px;background:var(--box)}
 .mrow{border-left:4px solid var(--c);padding:9px 12px;border-radius:8px 0 0 8px}.mrow+.mrow{border-top:1px solid var(--line);border-radius:0 0 0 8px}
-.mtop{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.mtop b{color:var(--c)}.mtop span{font-size:13px;color:var(--mute);text-align:right}
+.mtop{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.mtop b{color:var(--c);white-space:nowrap}.mtop span{font-size:13px;color:var(--mute);text-align:right}
 .mu{font-size:17px;margin:2px 0 0}.mw{font-size:14px;color:var(--mute)}
 .pblock{border-left:4px solid var(--c);padding:2px 0 2px 12px;margin:4px 0 14px}.pblock select{margin:4px 0 10px}
 .pname{font-weight:600;color:var(--c);font-family:Roboto,"Open Sans",system-ui,sans-serif}
@@ -101,8 +101,8 @@ footer{max-width:1320px;margin:0 auto;padding:0 max(4vw,16px) 28px;font-size:13p
     <div class="preset" id="presetWrap"><label for="preset" id="lPreset">Beispiel laden</label><select id="preset"></select></div>
     <div class="model" id="model" aria-live="polite"></div>
     <details open><summary id="sPref">Präferenzen</summary><div>
-      <div class="pblock" style="--c:var(--a)"><div class="pname" id="pp-A"></div><select id="s-tA" aria-label="Präferenztyp"><option value="cd">Cobb-Douglas</option><option value="sub" class="oSub">Perfekte Substitute</option><option value="com" class="oCom">Perfekte Komplemente</option></select><div id="g-prefA"></div></div>
-      <div class="pblock" style="--c:var(--b)"><div class="pname" id="pp-B"></div><select id="s-tB" aria-label="Präferenztyp"><option value="cd">Cobb-Douglas</option><option value="sub" class="oSub">Perfekte Substitute</option><option value="com" class="oCom">Perfekte Komplemente</option></select><div id="g-prefB"></div></div>
+      <div class="pblock" style="--c:var(--a)"><div class="pname" id="pp-A"></div><select id="s-tA" aria-label="Präferenztyp"><option value="cd">Cobb-Douglas</option><option value="sub" class="oSub">Linear (perfekte Substitute)</option><option value="com" class="oCom">Leontief (perfekte Komplemente)</option></select><div id="g-prefA"></div></div>
+      <div class="pblock" style="--c:var(--b)"><div class="pname" id="pp-B"></div><select id="s-tB" aria-label="Präferenztyp"><option value="cd">Cobb-Douglas</option><option value="sub" class="oSub">Linear (perfekte Substitute)</option><option value="com" class="oCom">Leontief (perfekte Komplemente)</option></select><div id="g-prefB"></div></div>
     </div></details>
     <details><summary id="sEnd">Anfangsausstattungen</summary><div>
       <div class="pblock" style="--c:var(--a)"><div class="pname" id="pe-A"></div><div id="g-endA"></div></div>
@@ -144,8 +144,8 @@ footer{max-width:1320px;margin:0 auto;padding:0 max(4vw,16px) 28px;font-size:13p
 <footer id="foot">Erstellt von Christian Sander mit Unterstützung von Claude (Anthropic). Idee angeregt durch <a href="http://www.berndneumann.eu/project/ysidro.php">Ysidro – The Interactive Edgeworth-Box</a> von Bernd Neumann.</footer>
 <script>
 {
-const DEF={X:10,Y:10,xa:8,ya:3,xb:2,yb:7,tA:'cd',tB:'cd',a:0.5,ga:0.5,b:0.75,gb:0.25,px:1,py:1,bl:1,opt:1,arr:0,ic0:1,ic1:1,lens:1,cc:0,core:0,eq:0,val:1,nA:'A',nB:'B',gx:'x',gy:'y'};
-const NUM=['xa','ya','xb','yb','a','ga','b','gb','px','py'],FLAGS=['bl','opt','arr','ic0','ic1','lens','cc','core','eq','val'],TXT=['nA','nB','gx','gy'],TYP=['cd','sub','com'];
+const DEF={X:10,Y:10,xa:8,ya:3,xb:2,yb:7,tA:'cd',tB:'cd',a:0.5,ga:0.5,b:0.75,gb:0.25,px:1,py:1,bl:1,opt:1,arr:0,ic0:1,ic1:1,lens:1,cc:0,core:0,oc:0,eq:0,val:1,nA:'A',nB:'B',gx:'x',gy:'y'};
+const NUM=['xa','ya','xb','yb','a','ga','b','gb','px','py'],FLAGS=['bl','opt','arr','ic0','ic1','oc','lens','cc','core','eq','val'],TXT=['nA','nB','gx','gy'],TYP=['cd','sub','com'];
 /* Beispiele: [Name deutsch, Name englisch, Bezeichnungen deutsch, Bezeichnungen englisch, Parameter, Gruppe]. Eigene Aufgaben hier ergänzen. */
 let LANG=(()=>{const q=new URLSearchParams(location.search||location.hash.slice(1)).get('lang');if(q==='en'||q==='de')return q;return /^de/i.test(navigator.language||'de')?'de':'en'})();
 const tr=(de,en)=>LANG==='en'?en:de;
@@ -305,8 +305,9 @@ const TG=[
  {k:'bl',l:['Budgetgerade','Budget line']},
  {k:'opt',l:['Optimale Konsumbündel','Optimal consumption bundles']},
  {k:'ic1',l:['Indifferenzkurven durch die optimalen Konsumbündel','Indifference curves through the optimal bundles']},
+ {k:'oc',l:['Offerkurven','Offer curves']},
  {k:'arr',l:['Kauf- und Verkaufspfeile','Buy and sell arrows']},
- {k:'eq',l:['Walras-Gleichgewicht','Walrasian equilibrium']},
+ {k:'eq',l:['Wettbewerbsgleichgewicht','Competitive equilibrium']},
  {k:'val',l:['Zahlenwerte anzeigen','Show numbers']}
 ];
 $('tgs').innerHTML=TG.map(t=>`<label class="tg"><input type="checkbox" id="t-${t.k}"><span id="tl-${t.k}"></span></label>`).join('');
@@ -416,17 +417,17 @@ function sync(){
    ['lnA','Person A','Person A'],['lnB','Person B','Person B'],['lgx','Gut x','Good x'],['lgy','Gut y','Good y'],['setEq','Gleichgewichtiges Preisverhältnis einstellen','Set equilibrium price ratio'],['back','↺ Zurück zu den Ausgangspreisen','↺ Back to the initial prices'],['exSvg','SVG herunterladen','Download SVG'],['exPng','PNG herunterladen','Download PNG'],['exSvg2','Grafik als SVG herunterladen','Download graphic as SVG'],['exPng2','Grafik als PNG herunterladen','Download graphic as PNG'],['lExLeg','Legende einbeziehen','Include legend'],['lSpeed','Tempo der Preisanpassung','Speed of price adjustment'],['sSlow','langsam','slow'],['sFast','schnell','fast'],['anim',ANIM?'Anhalten':'Preisanpassung abspielen',ANIM?'Stop':'Play price adjustment'],
    ['hTab','Nachfrage und Markträumung beim aktuellen Preisverhältnis','Demand and market clearing at the current prices'],['copy','Link kopieren','Copy link'],['nLink','Der Link enthält alle aktuellen Einstellungen.','The link contains all current settings.'],
    ['nCD','Nachfrage und Gleichgewicht hängen von den Präferenzen und Anfangsausstattungen ab. Bei den Preisen kommt es aber nur auf das Preisverhältnis p<sub>x</sub>/p<sub>y</sub> an, nicht auf deren absolute Höhe: Verdoppelt man beide Preise, ändert sich nichts. Bei Cobb-Douglas-Präferenzen müssen sich die Exponenten nicht zu 1 addieren; für die Nachfrage zählt nur der Ausgabenanteil α/(α+β) bzw. γ/(γ+δ).','Demand and equilibrium depend on preferences and initial endowments. As far as prices are concerned, however, only the price ratio p<sub>x</sub>/p<sub>y</sub> matters, not the absolute price level: doubling both prices changes nothing. With Cobb-Douglas preferences the exponents need not sum to 1; demand only depends on the expenditure share α/(α+β) or γ/(γ+δ).'],
-   ['foot','Erstellt von Christian Sander mit Unterstützung von Claude (Anthropic). Idee angeregt durch <a href="http://www.berndneumann.eu/project/ysidro.php">Ysidro – The Interactive Edgeworth-Box</a> von Bernd Neumann.<br>Die mit diesem Tool erstellten Grafiken dürfen unter der Lizenz <a href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a> frei verwendet werden, mit Namensnennung „Christian Sander“.<br>Die Zahl der Aufrufe wird anonym und ohne Cookies mit <a href="https://www.goatcounter.com">GoatCounter</a> erfasst.','Created by Christian Sander with the help of Claude (Anthropic). Idea inspired by <a href="http://www.berndneumann.eu/project/ysidro.php">Ysidro – The Interactive Edgeworth-Box</a> by Bernd Neumann.<br>Graphics created with this tool may be used freely under the <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> licence, with attribution to “Christian Sander”.<br>Page views are counted anonymously and without cookies using <a href="https://www.goatcounter.com">GoatCounter</a>.']];
+   ['foot','Erstellt von Christian Sander mit Unterstützung von Claude (Anthropic). Idee angeregt durch <a href="http://www.berndneumann.eu/project/ysidro.php">Ysidro – The Interactive Edgeworth-Box</a> von Bernd Neumann.<br>Die Seite wurde sorgfältig geprüft, kann aber trotzdem Fehler enthalten.<br>Die mit diesem Tool erstellten Grafiken dürfen unter der Lizenz <a href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a> frei verwendet werden, wenn Christian Sander als Urheber und die Interaktive Edgeworthbox als Quelle genannt werden.<br>Die Zahl der Aufrufe wird anonym und ohne Cookies mit <a href="https://www.goatcounter.com">GoatCounter</a> erfasst.','Created by Christian Sander with the help of Claude (Anthropic). Idea inspired by <a href="http://www.berndneumann.eu/project/ysidro.php">Ysidro – The Interactive Edgeworth-Box</a> by Bernd Neumann.<br>The page has been checked carefully but may still contain errors.<br>Graphics created with this tool may be used freely under the <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> licence, provided that Christian Sander is credited as the author and the Interactive Edgeworth Box as the source.<br>Page views are counted anonymously and without cookies using <a href="https://www.goatcounter.com">GoatCounter</a>.']];
   for(const [id,de,en] of ST)$(id).innerHTML=tr(de,en);
   adjustmentControls();
   document.title=tr('Interaktive Edgeworthbox','Interactive Edgeworth Box');
-  for(const o of document.querySelectorAll('.oSub'))o.textContent=tr('Perfekte Substitute','Perfect substitutes');
-  for(const o of document.querySelectorAll('.oCom'))o.textContent=tr('Perfekte Komplemente','Perfect complements');
+  for(const o of document.querySelectorAll('.oSub'))o.textContent=tr('Linear (perfekte Substitute)','Linear (perfect substitutes)');
+  for(const o of document.querySelectorAll('.oCom'))o.textContent=tr('Leontief (perfekte Komplemente)','Leontief (perfect complements)');
   for(const t of TG)$('tl-'+t.k).textContent=tr(...t.l);
   presetOpts();
   const nn=v=>fmt(v,4),co=v=>Math.abs(v-1)<1e-9?'':nn(v),ex=v=>Math.abs(v-1)<1e-9?'':`<sup>${nn(v)}</sup>`;
   const UFN=(t,p,a,b)=>t==='cd'?`x<sub>${p}</sub>${ex(a)} · y<sub>${p}</sub>${ex(b)}`:t==='sub'?`${co(a)}x<sub>${p}</sub> + ${co(b)}y<sub>${p}</sub>`:`min{${co(a)}x<sub>${p}</sub>, ${co(b)}y<sub>${p}</sub>}`;
-  const TN={cd:'Cobb-Douglas',sub:tr('perfekte Substitute','perfect substitutes'),com:tr('perfekte Komplemente','perfect complements')};
+  const TN={cd:'Cobb-Douglas',sub:tr('linear (perfekte Substitute)','linear (perfect substitutes)'),com:tr('Leontief (perfekte Komplemente)','Leontief (perfect complements)')};
   const wt=(x,y)=>LANG==='en'?`(${nn(x)}, ${nn(y)})`:`(${nn(x)}; ${nn(y)})`;
   $('model').innerHTML=[['A','nA',S.tA,S.a,S.ga,S.xa,S.ya,'--a'],['B','nB',S.tB,S.b,S.gb,S.xb,S.yb,'--b']].map(([p,k,t,a,b,x,y,c])=>
     `<div class="mrow" style="--c:var(${c})"><div class="mtop"><b>${PN(k)}</b><span>${TN[t]}</span></div><div class="mu">u<sub>${p}</sub> = ${UFN(t,p,a,b)}</div><div class="mw">${tr('Anfangsausstattung','Initial endowment')} ω<sub>${p}</sub> = ${wt(x,y)}</div></div>`).join('');
@@ -475,12 +476,12 @@ function draw(t){
   o+=small?`<text class="big" x="${ox+bw}" y="${oy-6}" text-anchor="end" style="fill:var(--b)">${nb}</text>`:`<text class="big" x="${ox+bw+6}" y="${oy-22}" style="fill:var(--b)">${nb}</text>`;
   o+=`<g clip-path="url(#cl)">`;
   const d=demand(pr()),UA0=uA(S.xa,S.ya),UB0=uB(d.xb,d.yb);
-  if(S.lens&&UA0>0&&UB0>0){
+  if(S.lens){ // auch bei Ausstattung auf dem Rand (Nutzen 0) zeichnen
     const lo=[],hi=[];
     for(let i=0;i<=600;i++){const x=X*i/600,yl=ymin(PA,UA0,x),yh=Y-ymin(PB,UB0,X-x);if(yl<yh-1e-9){lo.push([x,Math.max(0,yl)]);hi.push([x,Math.min(Y,yh)])}}
     if(lo.length>1)o+=`<path d="${P(lo.concat(hi.reverse()))}Z" fill="var(--lens)" stroke="var(--a)" stroke-opacity=".25"/>`;
   }
-  let ccNote='',ccOut='';
+  let ccNote='',ccOut='',ocNote='';
   // Pareto-effiziente Allokationen bestimmen (für Kontraktkurve und Kern)
   let eff=null;
   if(S.cc||S.core){
@@ -529,6 +530,23 @@ function draw(t){
   if(S.ic0&&UB0>0)o+=`<path d="${icB(UB0)}" fill="none" stroke="var(--b)" stroke-width="1.6" opacity=".55"/>`;
   if(S.ic1&&d.mA>0)o+=`<path d="${icA(uA(d.xA,d.yA))}" fill="none" stroke="var(--a)" stroke-width="3"/>`;
   if(S.ic1&&d.mB>0)o+=`<path d="${icB(uB(d.xB,d.yB))}" fill="none" stroke="var(--b)" stroke-width="3"/>`;
+  if(S.oc){
+    // Offerkurve: optimale Bündel bei allen Preisverhältnissen r = px/py (in Koordinaten von A)
+    const offer=(Q,wx,wy,flip)=>{
+      const T=q=>flip?[X-q[0],Y-q[1]]:q,segs=[];
+      if(wx<=0&&wy<=0)return segs;
+      if(Q.t==='com'){const k=Q.a/Q.b;segs.push([[wy/k,wy],[wx,k*wx]].map(T));return segs}
+      if(Q.t==='sub'){const r=Q.a/Q.b,big=4*Math.max(X,Y);segs.push([[big,0],[wx+wy/r,0],[0,wy+r*wx],[0,big]].map(T));return segs}
+      let cur=[];
+      for(let i=0;i<=3000;i++){const r=10**(-4+8*i/3000),m=r*wx+wy,s=Q.a/(Q.a+Q.b),q=T([s*m/r,(1-s)*m]);
+        if(q[0]>=-X&&q[0]<=2*X&&q[1]>=-Y&&q[1]<=2*Y)cur.push(q);else if(cur.length){segs.push(cur);cur=[]}}
+      if(cur.length)segs.push(cur);return segs};
+    for(const [Q,wx,wy,flip,col] of [[PA,S.xa,S.ya,false,'var(--a)'],[PB,X-S.xa,Y-S.ya,true,'var(--b)']])
+      for(const sg of offer(Q,wx,wy,flip))if(sg.length>1)o+=`<path d="${P(sg)}" fill="none" stroke="${col}" stroke-width="2.6" stroke-dasharray="0.1 5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const types=[PA.t,PB.t];
+    if(types.includes('sub'))ocNote+=tr('Bei linearen Präferenzen liegt die Offerkurve auf den Achsen der Person; bei dem Preisverhältnis, das ihrer Grenzrate der Substitution entspricht, gehört die ganze Budgetgerade dazu. ','With linear preferences the offer curve lies on the person’s axes; at the price ratio equal to the marginal rate of substitution it includes the whole budget line. ');
+    if(types.includes('com'))ocNote+=tr('Bei Leontief-Präferenzen liegt die Offerkurve auf dem Strahl durch die Knickpunkte, zwischen der Waagerechten und der Senkrechten durch ω. ','With Leontief preferences the offer curve lies on the ray through the kinks, between the horizontal and the vertical line through ω. ');
+  }
   const line=(p,col,dash)=>`<path d="${P([[-X,S.ya+p*X+p*S.xa],[2*X,S.ya-p*(2*X-S.xa)]])}" stroke="${col}" stroke-width="2.6" fill="none"${dash?' stroke-dasharray="3 5"':''}/>`;
   if(S.bl)o+=line(pr(),'var(--ink)');
   for(const t of TRAIL)o+=`<circle cx="${px(t[0])}" cy="${py(t[1])}" r="2.6" fill="var(--a)" opacity=".35"/><rect x="${px(t[2])-2.4}" y="${py(t[3])-2.4}" width="4.8" height="4.8" fill="var(--b)" opacity=".35"/>`;
@@ -582,9 +600,9 @@ function draw(t){
     o+=put(l.t,c,`fill:${l.col};paint-order:stroke;stroke:var(--box);stroke-width:4px;stroke-linejoin:round`)}
   tgt.innerHTML=o;
   if(!main)return;
-  const Lg=[['var(--ink)',tr('Budgetgerade','Budget line'),S.bl],['var(--a)',PN('nA'),1],['var(--b)',PN('nB'),1],['var(--cc)',tr('Kontraktkurve','Contract curve'),S.cc],['var(--core)',tr('Kern','Core'),S.core],['var(--lens-l)',tr('Einigungsbereich','Lens of mutual gains'),S.lens],['var(--eq)',tr('Gleichgewicht','Equilibrium'),S.eq]];
-  LEGX=Lg.filter(l=>l[2]).map(l=>({k:'line',c:l[0],t:l[1]}));if(S.opt)LEGX.push({k:'dot',c:'var(--a)',t:PN('nA')+' optimal'},{k:'sq',c:'var(--b)',t:PN('nB')+' optimal'});if(S.arr)LEGX.push({k:'txt',t:tr('Pfeile: durchgezogen = kaufen, gestrichelt = verkaufen','Arrows: solid = buy, dashed = sell')});LEGX.push({k:'ring',c:'var(--ink)',t:'ω '+tr('Anfangsausstattung','initial endowment')});
-  $('legend').innerHTML=Lg.filter(l=>l[2]).map(l=>`<span><i style="background:${l[0]}"></i>${l[1]}</span>`).join('')+(S.opt?`<span class="lx"><b style="color:var(--a)">●</b> ${PN('nA')} optimal</span><span class="lx"><b style="color:var(--b)">■</b> ${PN('nB')} optimal<span class="lnote"> (${tr('hohl: außerhalb der Box','hollow: outside the box')})</span></span>`:'')+(S.arr?`<span class="lx lnote">${tr('Pfeile: durchgezogen = kaufen, gestrichelt = verkaufen','Arrows: solid = buy, dashed = sell')}</span>`:'')+`<span class="lx">○ ω ${tr('Anfangsausstattung','initial endowment')}</span>`+(ccNote?`<span style="flex-basis:100%">${ccNote}</span>`:'');
+  const Lg=[['var(--ink)',tr('Budgetgerade','Budget line'),S.bl],['var(--a)',PN('nA'),1],['var(--b)',PN('nB'),1],['var(--cc)',tr('Kontraktkurve','Contract curve'),S.cc],['var(--core)',tr('Kern','Core'),S.core],['var(--lens-l)',tr('Einigungsbereich','Lens of mutual gains'),S.lens],['var(--eq)',tr('Wettbewerbsgleichgewicht','Competitive equilibrium'),S.eq]];
+  LEGX=Lg.filter(l=>l[2]).map(l=>({k:'line',c:l[0],t:l[1]}));if(S.opt)LEGX.push({k:'dot',c:'var(--a)',t:PN('nA')+' optimal'},{k:'sq',c:'var(--b)',t:PN('nB')+' optimal'});if(S.oc)LEGX.push({k:'dots',c:'var(--a)',t:tr('Offerkurve','Offer curve')+' '+PN('nA')},{k:'dots',c:'var(--b)',t:tr('Offerkurve','Offer curve')+' '+PN('nB')});if(S.arr)LEGX.push({k:'txt',t:tr('Pfeile: durchgezogen = kaufen, gestrichelt = verkaufen','Arrows: solid = buy, dashed = sell')});LEGX.push({k:'ring',c:'var(--ink)',t:'ω '+tr('Anfangsausstattung','initial endowment')});
+  $('legend').innerHTML=Lg.filter(l=>l[2]).map(l=>`<span><i style="background:${l[0]}"></i>${l[1]}</span>`).join('')+(S.opt?`<span class="lx"><b style="color:var(--a)">●</b> ${PN('nA')} optimal</span><span class="lx"><b style="color:var(--b)">■</b> ${PN('nB')} optimal<span class="lnote"> (${tr('hohl: außerhalb der Box','hollow: outside the box')})</span></span>`:'')+(S.arr?`<span class="lx lnote">${tr('Pfeile: durchgezogen = kaufen, gestrichelt = verkaufen','Arrows: solid = buy, dashed = sell')}</span>`:'')+(S.oc?['a','b'].map(k=>`<span><i style="background:repeating-linear-gradient(90deg,var(--${k}) 0 3px,transparent 3px 7px)"></i>${tr('Offerkurve','Offer curve')} ${PN('n'+k.toUpperCase())}</span>`).join(''):'')+`<span class="lx">○ ω ${tr('Anfangsausstattung','initial endowment')}</span>`+(ocNote?`<span style="flex-basis:100%">${ocNote.trim()}</span>`:'')+(ccNote?`<span style="flex-basis:100%">${ccNote}</span>`:'');
 }
 let drag=false;
 svg.addEventListener('pointerdown',e=>{const t=e.target,id=t.id||(t.parentNode&&t.parentNode.id);
@@ -616,8 +634,8 @@ function geometryHelp(){
   if(both){
     msg(`Für beide Personen sind die Güter perfekte Komplemente. Bei positiven Preisen wählt deshalb jede Person ein Bündel im Knick ihrer höchsten erreichbaren Indifferenzkurve: Mehr von nur einem Gut erhöht den Nutzen nicht, und der Erlös aus einem Überschuss ließe sich für ein besseres Bündel verwenden. Die Bündel von ${nA} werden von links unten, die von ${nB} von rechts oben abgelesen.`,
         `For both individuals the goods are perfect complements. At positive prices each therefore chooses the kink of the highest attainable indifference curve: more of only one good does not raise utility, and selling a surplus would finance a better bundle. Bundles of ${nA} are read from the bottom left, those of ${nB} from the top right.`);
-    msg('Eine Allokation, bei der nur eine Person im Knick liegt, kann bereits Pareto-effizient sein. Für ein Walras-Gleichgewicht mit zwei positiven Preisen müssen dagegen die Knickbündel beider Personen in der Box auf denselben Punkt fallen.',
-        'An allocation in which only one person is at a kink can already be Pareto efficient. A Walrasian equilibrium with two positive prices, however, requires the kink bundles of both persons to coincide in the box.');
+    msg('Eine Allokation, bei der nur eine Person im Knick liegt, kann bereits Pareto-effizient sein. Für ein Wettbewerbsgleichgewicht mit zwei positiven Preisen müssen dagegen die Knickbündel beider Personen in der Box auf denselben Punkt fallen.',
+        'An allocation in which only one person is at a kink can already be Pareto efficient. A competitive equilibrium with two positive prices, however, requires the kink bundles of both persons to coincide in the box.');
     const d=demand(pr());
     if(S.val){
       if(!noPositivePrice&&clearsAt(pr())){
@@ -631,8 +649,8 @@ function geometryHelp(){
           const a=yFree?point(S.xa,minA):point(minA,S.ya);
           const b=yFree?point(S.xb,S.Y-minA):point(S.X-minA,S.yb);
           if(spare>1e-10*(yFree?S.Y:S.X))
-            msg(`Ist ${G} ein freies Gut (Preis null), ist zum Beispiel folgende Allokation ein Gleichgewicht: ${nA} erhält ${a}, ${nB} erhält ${b}. ${nA} liegt im Knick. ${nB} erhält die übrige Menge von ${G} und liegt auf einem Ast derselben Indifferenzkurve; den Überschuss könnte ${nB} abgeben, ohne Nutzen zu verlieren.`,
-                `If ${G} is a free good (zero price), one equilibrium is: ${nA} receives ${a}, ${nB} receives ${b}. ${nA} is at the kink. ${nB} receives the remaining amount of ${G} and lies on an arm of the same indifference curve; ${nB} could give up the surplus without losing utility.`);
+            msg(`Ist ${G} ein freies Gut (Preis null), ist zum Beispiel folgende Allokation ein Gleichgewicht: ${nA} erhält ${a}, ${nB} erhält ${b}. ${nA} liegt im Knick. ${nB} erhält die übrige Menge von ${G}, also mehr, als im eigenen Knick nötig wäre. Dieser Überschuss erhöht den Nutzen nicht, kostet bei einem Preis von null aber auch nichts.`,
+                `If ${G} is a free good (zero price), one equilibrium is: ${nA} receives ${a}, ${nB} receives ${b}. ${nA} is at the kink. ${nB} receives the remaining amount of ${G}, which is more than needed at the kink. This surplus does not raise utility, but at a zero price it costs nothing either.`);
           else msg(`Bei einem Preis von null für ${G} reicht die vorhandene Menge genau für die beiden Knickbündel: ${nA} ${a}, ${nB} ${b}.`,`At a zero price for ${G} the available amount exactly covers the two kink bundles: ${nA} ${a}, ${nB} ${b}.`);
         }
       }else msg('Beim eingestellten Preisverhältnis liegen die gewünschten Knickbündel an verschiedenen Punkten der Box. Die Kauf- und Verkaufspläne passen daher nicht zusammen.','At the current price ratio the desired kink bundles lie at different points in the box, so the trade plans do not match.');
@@ -666,14 +684,14 @@ function table(){
   if(!S.val)s=tr('Die Zahlenwerte sind ausgeblendet. Nachfrage und Gleichgewicht lassen sich so zunächst selbst berechnen und anschließend in der Grafik überprüfen.','Numbers are hidden. Compute demand and the equilibrium yourself and then check your result in the diagram.');
   else{const X=GN('gx'),Y=GN('gy'),a=Math.abs(zx),b=Math.abs(zy),ps=`p<sub>x</sub> = ${priceText(S.px)} ${tr('und','and')} p<sub>y</sub> = ${priceText(S.py)}`;
   if(allRatios)s=tr('Bei jedem positiven Preisverhältnis sind beide Märkte geräumt. Die Grafik zeigt die Allokation zum aktuell eingestellten Preisverhältnis.','Both markets clear at every positive price ratio. The diagram shows the allocation at the current ratio.');
-  else if(!noPositivePrice && clearsAt(pr()))s=tr(`Bei ${ps} sind beide Märkte geräumt: Das ist das Walras-Gleichgewicht.`,`At ${ps} both markets clear: this is the Walrasian equilibrium.`);
+  else if(!noPositivePrice && clearsAt(pr()))s=tr(`Bei ${ps} sind beide Märkte geräumt: Das ist das Wettbewerbsgleichgewicht.`,`At ${ps} both markets clear: this is the competitive equilibrium.`);
   else s=tr(`Bei ${ps} gibt es bei ${X} ${zx>0?'eine Überschussnachfrage':'ein Überschussangebot'} von ${quantity(a)} und bei ${Y} ${zy>0?'eine Überschussnachfrage':'ein Überschussangebot'} von ${quantity(b)}.`,
      `At ${ps} there is excess ${zx>0?'demand':'supply'} of ${quantity(a)} for ${X} and excess ${zy>0?'demand':'supply'} of ${quantity(b)} for ${Y}.`)
      +(isFinite(pe)?` ${tr('Gleichgewichtiges Preisverhältnis','Equilibrium price ratio')}: p<sub>x</sub>/p<sub>y</sub> = ${priceText(pe)}.`:' '+noEqText())+` ${tr('Walras-Gesetz',"Walras' law")}: ${tr('Der Wert der Überschussnachfrage ist null','the value of excess demand is zero')}, p<sub>x</sub>·z<sub>x</sub> + p<sub>y</sub>·z<sub>y</sub> = ${S.px*zx<0?'−':''}${fmt(Math.abs(S.px*zx))} ${S.py*zy<0?'−':'+'} ${fmt(Math.abs(S.py*zy))} = ${fmt(S.px*zx+S.py*zy)} ${tr('(z: Überschussnachfrage, negativ bei Überschussangebot).','(z: excess demand, negative for excess supply).')}`;
   if(Number.isFinite(pe)&&!canSetRatio(pe))s+=' '+tr('Dieses Verhältnis liegt außerhalb des einstellbaren Preisbereichs.','This ratio is outside the adjustable price range.');
 
   const ind=[d.indA&&PN('nA'),d.indB&&PN('nB')].filter(Boolean);
-  if(ind.length)s+=' '+tr(`${ind.join(' und ')} ${ind.length>1?'sind':'ist'} bei diesem Preisverhältnis indifferent zwischen allen Bündeln auf der Budgetgeraden; angezeigt ist das Bündel, das den Markt möglichst räumt.`,`At this price ratio ${ind.join(' and ')} ${ind.length>1?'are':'is'} indifferent between all bundles on the budget line; the bundle shown is the one that clears the market as far as possible.`);}
+  if(ind.length)s+=' '+tr(`${ind.join(' und ')} ${ind.length>1?'sind':'ist'} bei diesem Preisverhältnis indifferent zwischen allen Bündeln auf der Budgetgeraden; angezeigt ist ${clearsAt(pr())?'das Bündel, bei dem beide Märkte geräumt sind':'das Bündel, das den Markt möglichst weitgehend räumt'}.`,`At this price ratio ${ind.join(' and ')} ${ind.length>1?'are':'is'} indifferent between all bundles on the budget line; the bundle shown is ${clearsAt(pr())?'the one at which both markets clear':'the one that comes closest to clearing the market'}.`);}
   if(S.val&&S.opt&&(d.xA>S.X||d.yA>S.Y||d.xB>S.X||d.yB>S.Y))s+=' '+tr('Hinweis: Mindestens ein gewünschtes Konsumbündel liegt außerhalb der Box.','Note: at least one desired bundle lies outside the box.');
   $('status').innerHTML=s;
 }
@@ -691,12 +709,13 @@ function buildExport(){
     for(const it of LEGX){const w=(it.k==='txt'?0:28)+it.t.replace(/&[a-z]+;/g,'x').length*7.3+18;if(x+w>W-20){x=70;y+=24}
       const cy=y+10;
       if(it.k==='line')leg+=`<line x1="${x}" x2="${x+20}" y1="${cy}" y2="${cy}" stroke="${it.c}" stroke-width="3"/>`;
+      if(it.k==='dots')leg+=`<line x1="${x}" x2="${x+20}" y1="${cy}" y2="${cy}" stroke="${it.c}" stroke-width="2.6" stroke-dasharray="0.1 5" stroke-linecap="round"/>`;
       if(it.k==='dot')leg+=`<circle cx="${x+10}" cy="${cy}" r="5" fill="${it.c}"/>`;
       if(it.k==='sq')leg+=`<rect x="${x+5}" y="${cy-5}" width="10" height="10" fill="${it.c}"/>`;
       if(it.k==='ring')leg+=`<circle cx="${x+10}" cy="${cy}" r="6" fill="#fff" stroke="${it.c}" stroke-width="2.5"/>`;
       leg+=`<text x="${x+(it.k==='txt'?0:28)}" y="${cy+4.5}">${it.t}</text>`;x+=w}
     y+=30}
-  const total=y+18,credit=tr('Grafik: Christian Sander, CC BY 4.0','Graphic: Christian Sander, CC BY 4.0');
+  const total=y+18,credit=tr('Grafik: Christian Sander, Interaktive Edgeworthbox (christiansander.github.io/teaching/edgeworthbox), CC BY 4.0','Graphic: Christian Sander, Interactive Edgeworth Box (christiansander.github.io/teaching/edgeworthbox), CC BY 4.0');
   let out=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${total}" viewBox="0 0 ${W} ${total}"><style>text{font:13px 'Open Sans',Arial,sans-serif;fill:var(--mute)}.big{font-size:15px;font-weight:700;fill:var(--ink)}.ax{font-size:14px;font-weight:600}</style><rect width="${W}" height="${total}" fill="#ffffff"/>${inner}${leg}<text x="${W-12}" y="${total-8}" text-anchor="end" style="font-size:11px">${credit}</text></svg>`;
   out=out.replace(/var\(--([a-z-]+)\)/g,(m,k)=>LIGHT[k]||'#000').replace(/&nbsp;/g,'&#160;');
   return {out,W,total};

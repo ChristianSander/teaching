@@ -96,7 +96,10 @@ function render(){
   $('t1').href='edgeworthbox/?lang='+LANG;$('t2').href='production/?lang='+LANG;
   document.title=tr('Interaktive Lerntools','Interactive Learning Tools');
 }
-$('lang').addEventListener('click',()=>{LANG=LANG==='de'?'en':'de';render()});
+// Sprachwechsel in der Adresszeile festhalten, ohne neu zu laden; übrige Parameter bleiben erhalten
+function setLangParam(){try{const u=new URL(location.href);u.searchParams.set('lang',LANG);
+  history.replaceState(history.state,'',u)}catch(e){}}
+$('lang').addEventListener('click',()=>{LANG=LANG==='de'?'en':'de';render();setLangParam()});
 render();
 }
 </script>

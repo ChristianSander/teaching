@@ -632,9 +632,10 @@ function tasks(){
   if(S.st===3)D.pts.forEach((r,i)=>{if(Math.abs(S.lf-r.lf)<1e-9*S.L)VIS[i]=1}); // besuchte Punkte B, C, D (der Punkt rastet dort ein)
   $('tasks').innerHTML=st.tasks.map((t,i)=>{
     if(t.show&&!t.show())return ''; // Aufgaben zu Punkt D nur, wenn es D gibt
-    if(!DONE[i]&&t.ok())DONE[i]=1;
-    const d=!!DONE[i];
-    return `<li class="${d?'done':''}"><span class="ic" aria-hidden="true">${d?'✓':'○'}</span><span>${tr(...val(t.q))}${d?`<span class="fb">${t.ok()?t.fb():tr('Erledigt.','Done.')}</span>`:''}</span></li>`}).join('');
+    // Ein Auftrag gilt nur als erfüllt, solange sein Ziel aktuell erreicht ist. Aufträge, die aus mehreren Handgriffen bestehen
+    // (Punkte nacheinander aufsuchen, Preisanpassung abspielen, kaufen und verkaufen), merken sich die bereits erledigten Teile selbst.
+    const d=!!t.ok();
+    return `<li class="${d?'done':''}"><span class="ic" aria-hidden="true">${d?'✓':'○'}</span><span>${tr(...val(t.q))}${d?`<span class="fb">${t.fb()}</span>`:''}</span></li>`}).join('');
 }
 
 /* ---------- Zeichnen ---------- */

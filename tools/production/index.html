@@ -91,7 +91,7 @@ table.mk{margin:12px 0;font-size:14.5px}table.mk caption{text-align:left;font-we
 .sumbox{margin:14px 0 4px;padding:10px 14px;border:1px solid var(--line);border-left:4px solid var(--eq);border-radius:6px;background:var(--panel)}.sumbox ul{margin:6px 0 0;padding-left:20px}.sumbox li{margin:3px 0}
 th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
-thead th{color:var(--mute);font-weight:600;font-size:13.5px;white-space:normal;vertical-align:bottom}thead th+th{min-width:7.5em}
+thead th{color:var(--mute);font-weight:600;font-size:13.5px;white-space:normal;vertical-align:bottom}thead th+th{min-width:7.5em}table.mk th,table.mk td{min-width:0!important;hyphens:auto;overflow-wrap:anywhere}
 .zn{font-size:12px;font-weight:400;color:var(--mute)}.bad{color:var(--eq)}.ok{color:var(--ok)}
 tr.sum td{font-weight:600}
 .scroll{overflow-x:auto}
@@ -105,6 +105,7 @@ footer{max-width:1320px;margin:0 auto;padding:20px max(4vw,16px) 28px;font-size:
 .exp2{display:none!important}@media(max-height:500px){.figcard{position:static!important}}
 @media(max-width:860px){.exp2{display:flex!important}}
 .lq{margin:0 0 10px;padding:8px 12px;border-left:4px solid var(--acc);background:var(--box);border-radius:4px;font-size:15.5px;line-height:1.45}.lq b{color:var(--acc);font-family:Roboto,"Open Sans",system-ui,sans-serif}
+.figst{margin:8px 0 0;padding:6px 10px;border-radius:6px;background:var(--box);border:1px solid var(--line);font-size:14px;line-height:1.4}.figst:empty{display:none}
 .lq .lqq,.lq .lqa{display:block}.lq .lqa{margin-top:3px}.lqm{display:none}.figt .fs{display:none}
 #box:focus,#ppf:focus{outline:none}#box:focus-visible,#ppf:focus-visible{outline:3px solid var(--acc);outline-offset:-3px;border-radius:4px}
 header .sym{font-size:13.5px;color:#b8bec3;margin-top:8px}
@@ -136,6 +137,7 @@ header .sym{font-size:13.5px;color:#b8bec3;margin-top:8px}
       <div><p class="figt" id="tBox"></p><div class="fig"><svg id="box" role="img"></svg></div><div class="legend" id="legBox"></div></div>
       <div><p class="figt" id="tPpf"></p><div class="fig"><svg id="ppf" role="img"></svg></div><div class="legend" id="legPpf"></div></div>
     </div>
+    <p class="figst" id="figSt" aria-live="polite"></p>
       <div class="exp"><button id="exSvg" type="button"></button><button id="exPng" type="button"></button><label class="tg"><input type="checkbox" id="exLeg" checked><span id="lExLeg"></span></label></div>
   </section>
   <div class="content">
@@ -197,7 +199,10 @@ const LV=[150,350,500]; // Nahrungsmittelmengen der Punkte B, C, D auf der Kontr
 let LANG=(()=>{const q=new URLSearchParams(location.search||location.hash.slice(1)).get('lang');if(q==='en'||q==='de')return q;return /^de/i.test(navigator.language||'de')?'de':'en'})();
 const tr=(de,en)=>LANG==='en'?en:de;
 const $=id=>document.getElementById(id);
-const fmt=(v,d=2)=>v===Infinity?'∞':Number.isFinite(v)?(Math.abs(v)<0.5*10**-d?0:v).toLocaleString(tr('de-DE','en-US'),{minimumFractionDigits:0,maximumFractionDigits:d}):'–';
+// Zahlen: numerische Reste (< 10⁻⁷) als 0, kleine echte Werte mit zwei signifikanten Stellen, Minus typografisch
+const fmt=(v,d=2)=>{if(v===Infinity)return '∞';if(!Number.isFinite(v))return '–';const a=Math.abs(v);
+  const t=a<1e-7?'0':a<0.5*10**-d?a.toLocaleString(tr('de-DE','en-US'),{maximumSignificantDigits:2}):a.toLocaleString(tr('de-DE','en-US'),{minimumFractionDigits:0,maximumFractionDigits:d});
+  return (v<0&&t!=='0'?'−':'')+t};
 const PRS='p<sub>F</sub>/p<sub>C</sub>';
 /* Ausgangslage je Schritt. „a0=1“: Punkt A (Schnitt der niedrigsten Nahrungsmittel-Isoquante durch B mit der Bekleidungs-Isoquante durch C);
    „lfr“: Arbeit im Nahrungsmittelsektor als Anteil an L̄, Punkt auf der Kontraktkurve; „pt“: Punkt B (0), C (1) oder D (2); „wrr“: w/r relativ zum Faktorpreisverhältnis, bei dem die Faktormärkte für das vorgegebene Güterbündel geräumt sind;
@@ -211,22 +216,24 @@ function parseQ(str,base){
   if(['1','2','3','4','5'].includes(q.get('st')))S.st=+q.get('st');
   clampAll(S);
   const D=model(S);
-  if(q.has('lfr')){S.lf=S.L*parseFloat(q.get('lfr'));S.kf=D.kfc(S.lf)}
+  if(q.has('lfr')){const v=parseFloat(q.get('lfr'));if(Number.isFinite(v)&&v>=0&&v<=1){S.lf=S.L*v;S.kf=D.kfc(S.lf)}}
   if(q.has('pt')&&D.pts[+q.get('pt')]){S.lf=D.pts[+q.get('pt')].lf;S.kf=D.kfc(S.lf)}
   if(q.get('a0')==='1'&&D.A){S.lf=D.A.lf;S.kf=D.A.kf}
   if(q.has('pr'))S.p=D.pA*parseFloat(q.get('pr'));
-  if(q.has('wrr')){const lf=Math.min(S.L*0.98,Math.max(S.L*0.02,S.lf));S.wr=(S.aF/S.bF)*(D.kfc(lf)/lf)*parseFloat(q.get('wrr'))}
+  if(q.has('wrr')){const [b0,b1]=lfBounds(S,D),lf=Math.min(b1,Math.max(b0,S.lf));S.wr=(S.aF/S.bF)*(D.kfc(lf)/lf)*parseFloat(q.get('wrr'))}
   S.p=clampP(S.p,D);S.wr=clampW(S.wr,D);
   // Ältere oder von Hand gekürzte Links: ein bis auf Rundung gleichgewichtiger Wert wird exakt gesetzt
   if(Math.abs(S.p/D.pA-1)<1e-5)S.p=D.pA;
-  {const lf=Math.min(S.L*0.98,Math.max(S.L*0.02,S.lf)),wrS=(S.aF/S.bF)*(D.kfc(lf)/lf);if(Math.abs(S.wr/wrS-1)<1e-5)S.wr=wrS}
+  {const [b0,b1]=lfBounds(S,D),lf=Math.min(b1,Math.max(b0,S.lf)),wrS=(S.aF/S.bF)*(D.kfc(lf)/lf);if(Math.abs(S.wr/wrS-1)<1e-5)S.wr=wrS}
   return S;
 }
+/* Bereich für den offenen Punkt in Schritt 2: nicht ganz an den Ecken (dort ist w/r nicht bestimmt), aber alle Punkte B, C, D erreichbar */
+function lfBounds(S,D){const p=D.pts,lo=Math.min(S.L*0.02,p.length?0.5*p[0].lf:S.L*0.02),hi=Math.max(S.L*0.98,p.length?S.L-0.5*(S.L-p[p.length-1].lf):S.L*0.98);return [lo,hi]}
 function clampAll(S){
   const c=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
   S.L=c(S.L,10,100);S.K=c(S.K,10,100);
   for(const k of ['aF','bF','aC','bC'])S[k]=c(S[k],0.05,0.95);
-  if(S.aF+S.bF>1)S.bF=+(1-S.aF).toFixed(4);if(S.aC+S.bC>1)S.bC=+(1-S.aC).toFixed(4);
+  if(S.aF+S.bF>1)S.bF=1-S.aF;if(S.aC+S.bC>1)S.bC=1-S.aC;
   S.AF=c(S.AF,1,100);S.AC=c(S.AC,1,100);S.th=c(S.th,0.05,0.95);
   S.lf=c(S.lf,0,S.L);S.kf=c(S.kf,0,S.K);
   // grobe Plausibilitätsgrenzen; die modellabhängigen Bereiche setzen clampP und clampW
@@ -261,6 +268,8 @@ function model(S){
     if(lin){if(p<g0*(1-1e-6))return 0;if(p>g0*(1+1e-6))return L;return lfA} // gleiche Toleranz wie isEqP
     if(p<=g0)return 0;if(p>=g1)return L;
     let a=0,b=L;for(let i=0;i<200;i++){const m=(a+b)/2;if(grt(m)<p)a=m;else b=m}return (a+b)/2};
+  // Randlösung: nur Bekleidung ('C') bzw. nur Nahrungsmittel ('F'), sonst ''
+  const side=p=>lin?(p<g0*(1-1e-6)?'C':p>g0*(1+1e-6)?'F':''):(p<=g0?'C':p>=g1?'F':'');
   const lfOfF=F0=>{let a=0,b=L;for(let i=0;i<100;i++){const m=(a+b)/2;if(out(m)[0]<F0)a=m;else b=m}return (a+b)/2};
   const isoF=(q,x)=>x>0?(q/(AF*x**aF))**(1/bF):Infinity, isoC=(q,x)=>x<L?K-(q/(AC*(L-x)**aC))**(1/bC):-Infinity;
   const cross=(qf,qc)=>{let prev=null;for(let i=1;i<8000;i++){const x=L*i/8000,d=isoF(qf,x)-isoC(qc,x);
@@ -276,19 +285,19 @@ function model(S){
   let A=null;if(pts.length>=2){const c=cross(pts[0].F,pts[1].C);if(c)A={lf:c[0],kf:c[1],F:pts[0].F,C:pts[1].C}}
   const wrEq=same?(aF/bF)*(K/L):NaN, wrLo=Math.min(aF/bF,aC/bC)*(K/L), wrHi=Math.max(aF/bF,aC/bC)*(K/L);
   const pLo=Math.min(PMIN,pA/20),pHi=Math.max(PMAX,pA*20),wLo=Math.min(PMIN,wrLo/10),wHi=Math.max(PMAX,wrHi*10);
-  return {A,k,same,kfc,Fq,Cq,out,grt,lin,g0,g1,U,lfA,FA,CA,pA,UA:U(FA,CA),supply,lfOfF,isoF,isoC,cross,Fmax,Cmax,pts,wrEq,wrLo,wrHi,pLo,pHi,wLo,wHi};
+  return {A,k,same,kfc,Fq,Cq,out,grt,side,lin,g0,g1,U,lfA,FA,CA,pA,UA:U(FA,CA),supply,lfOfF,isoF,isoC,cross,Fmax,Cmax,pts,wrEq,wrLo,wrHi,pLo,pHi,wLo,wHi};
 }
 let S=null,D=null,MK=null,P=null,FM=null;
 const isMkt=()=>S.st>=4,isTrade=()=>S.st===5;
 function market(p){
   const lf=D.supply(p),[Fs,Cs]=D.out(lf),I=p*Fs+Cs,Fd=S.th*I/p,Cd=(1-S.th)*I;
-  return {p,lf,kf:D.kfc(lf),Fs,Cs,I,Fd,Cd,zF:Fd-Fs,zC:Cd-Cs,U:D.U(Fd,Cd)};
+  return {p,lf,kf:D.kfc(lf),Fs,Cs,I,Fd,Cd,zF:Fd-Fs,zC:Cd-Cs,U:D.U(Fd,Cd),side:D.side(p)};
 }
 function factorMarket(wr){
   /* Vorgegeben ist das Güterbündel des Punktes auf der Kontraktkurve. Jeder Sektor wählt für seine Menge den kostenminimalen
      Faktoreinsatz: K/L = (β/α)·w/r bzw. (δ/γ)·w/r. Die Faktormärkte sind geräumt, wenn beide Nachfragen zusammen L̄ und K̄ ergeben. */
   const {L,K,aF,bF,AF,aC,bC,AC}=S;
-  const lf=Math.min(L*0.98,Math.max(L*0.02,S.lf)),kf=D.kfc(lf),[F0,C0]=D.out(lf);
+  const [b0,b1]=lfBounds(S,D),lf=Math.min(b1,Math.max(b0,S.lf)),kf=D.kfc(lf),[F0,C0]=D.out(lf);
   const mF=(bF/aF)*wr,mC=(bC/aC)*wr;
   const LF=(F0/(AF*mF**bF))**(1/(aF+bF)),KF=mF*LF,LC=(C0/(AC*mC**bC))**(1/(aC+bC)),KC=mC*LC;
   const wrS=(aF/bF)*(kf/lf),ok=Math.abs(wr/wrS-1)<1e-6;
@@ -306,6 +315,7 @@ function point(){ // Kennzahlen der aktuellen Faktorallokation
 }
 function lfOfCnum(C0){let a=0,b=S.L;for(let i=0;i<100;i++){const m=(a+b)/2;if(D.out(m)[1]>C0)a=m;else b=m}return (a+b)/2}
 const isEqP=p=>Math.abs(p/D.pA-1)<1e-6;
+const fP=p=>!isEqP(p)&&fmt(p,3)===fmt(D.pA,3)?p.toLocaleString(tr('de-DE','en-US'),{maximumSignificantDigits:7}):fmt(p,3); // Preis: nicht gleichgewichtig, aber gerundet gleich → mehr Stellen
 
 /* ---------- Lernschritte ----------
    Jeder Schritt: t = Reiter, h = ökonomische Frage (Überschrift), lq = Handgriff an den Grafiken („Ausprobieren“),
@@ -325,13 +335,14 @@ const val=x=>typeof x==='function'?x():x;
 const STEPS={
 1:{t:['Faktor­allokation','Input allocation'],
  h:['Wann ist die Aufteilung von Arbeit und Kapital technisch effizient?','When is the allocation of labour and capital technically efficient?'],
- lq:['Den markierten Punkt ausgehend von A verschieben. Bei welchen Aufteilungen wird von beiden Gütern mehr hergestellt als in A?','Move the marked point away from A. For which allocations is more of both goods produced than at A?'],
+ lq:()=>D.A?['Den markierten Punkt ausgehend von A verschieben. Bei welchen Aufteilungen wird von beiden Gütern mehr hergestellt als in A?','Move the marked point away from A. For which allocations is more of both goods produced than at A?']
+   :['Den markierten Punkt ausgehend vom Ausgangspunkt verschieben. Bei welchen Aufteilungen wird von beiden Gütern mehr hergestellt als im Ausgangspunkt?','Move the marked point away from the starting point. For which allocations is more of both goods produced than at the starting point?'],
  body:()=>{const A=D.A;return [`<p>Jeder Punkt der Produktions-Edgeworth-Box beschreibt eine <b>Faktorallokation</b>, also eine Aufteilung der Produktionsfaktoren Arbeit L und Kapital K auf die beiden Sektoren. Die Box ist so breit wie die vorhandene Arbeit L̄ und so hoch wie das vorhandene Kapital K̄. Der Faktoreinsatz im Nahrungsmittelsektor (L<sub>F</sub>, K<sub>F</sub>) wird von der Ecke unten links aus gemessen, der im Bekleidungssektor (L<sub>C</sub>, K<sub>C</sub>) von der Ecke oben rechts aus.</p>
-<p>Die hergestellten Mengen werden mit F (Nahrungsmittel, engl. food) und C (Bekleidung, engl. clothing) bezeichnet. Die <b>Isoquanten</b> zeigen, welche Menge ein Sektor mit seinen Faktoren herstellt; die Zahl an der Isoquante ist diese Menge.</p>
+<p>Die hergestellten Mengen werden mit F (Nahrungsmittel, engl. food) und C (Bekleidung, engl. clothing) bezeichnet. Eine <b>Isoquante</b> verbindet alle Kombinationen von Arbeit und Kapital, mit denen ein Sektor dieselbe Menge herstellt; die Zahl an der Isoquante ist diese Menge.</p>
 ${A?`<p>In Punkt A schneiden sich die Isoquanten für ${n0(A.F)} Einheiten Nahrungsmittel und ${n0(A.C)} Einheiten Bekleidung. Im schattierten Bereich zwischen den beiden Isoquanten wird von beiden Gütern mehr hergestellt. Die Faktorallokation in A ist deshalb nicht technisch effizient.</p>`:`<p>Liegt der Punkt außerhalb der Kontraktkurve, schneiden sich dort die Isoquanten der beiden Sektoren. Im schattierten Bereich zwischen ihnen wird von beiden Gütern mehr hergestellt; eine solche Faktorallokation ist nicht technisch effizient.</p>`}
 <p><b>Technisch effizient</b> ist eine Faktorallokation, wenn sich von einem Gut nur dann mehr herstellen lässt, wenn von dem anderen weniger hergestellt wird. Im Inneren der Box liegt dann ein Tangentialpunkt vor: Die Isoquanten der beiden Sektoren tangieren sich, haben dort also dieselbe Steigung. Die Isoquante hat die Steigung −GRTS; die <b>Grenzrate der technischen Substitution</b> GRTS gibt an, auf wie viel Kapital bei gleicher Produktionsmenge verzichtet werden kann, wenn eine Einheit Arbeit mehr eingesetzt wird. Im Tangentialpunkt gilt also GRTS<sub>F</sub> = GRTS<sub>C</sub>. Alle technisch effizienten Faktorallokationen bilden die <b>Kontraktkurve</b>. Auf ihr liegen die Punkte ${ptNames()}.</p>`,
 `<p>Each point in the production Edgeworth box describes an <b>allocation of inputs</b>, i.e. how labour L and capital K are divided between the two sectors. The box is as wide as the available labour L̄ and as high as the available capital K̄. Inputs in the food sector (L<sub>F</sub>, K<sub>F</sub>) are measured from the bottom left corner, inputs in the clothing sector (L<sub>C</sub>, K<sub>C</sub>) from the top right corner.</p>
-<p>The quantities produced are denoted F (food) and C (clothing). The <b>isoquants</b> show how much a sector produces with its inputs; the number on an isoquant is that amount.</p>
+<p>The quantities produced are denoted F (food) and C (clothing). An <b>isoquant</b> connects all combinations of labour and capital with which a sector produces the same output; the number on an isoquant is that output.</p>
 ${A?`<p>At point A, the isoquants for ${n0(A.F)} units of food and ${n0(A.C)} units of clothing intersect. In the shaded area between the two isoquants, more of both goods is produced. The input allocation at A is therefore not technically efficient.</p>`:`<p>If the point lies off the contract curve, the isoquants of the two sectors intersect there. In the shaded area between them, more of both goods is produced; such an input allocation is not technically efficient.</p>`}
 <p>An input allocation is <b>technically efficient</b> if more of one good can only be produced by producing less of the other. In the interior of the box this is a point of tangency: the isoquants of the two sectors are tangent to each other, i.e. they have the same slope there. The isoquant has the slope −MRTS; the <b>marginal rate of technical substitution</b> MRTS states how much capital can be saved at an unchanged output when one more unit of labour is used. At the point of tangency, MRTS<sub>F</sub> = MRTS<sub>C</sub>. All technically efficient input allocations form the <b>contract curve</b>. The points ${ptNames()} lie on it.</p>`]},
  more:()=>{const i=INT(),a=fmt(S.aF/S.bF),c=fmt(S.aC/S.bC);
@@ -345,40 +356,40 @@ ${A?`<p>At point A, the isoquants for ${n0(A.F)} units of food and ${n0(A.C)} un
 <p>Beide Sektoren produzieren mit Cobb-Douglas-Produktionsfunktionen: F = λ<sub>F</sub>·L<sub>F</sub><sup>α</sup>·K<sub>F</sub><sup>β</sup> und C = λ<sub>C</sub>·L<sub>C</sub><sup>γ</sup>·K<sub>C</sub><sup>δ</sup>. Die Exponenten α, β, γ und δ geben an, wie stark der Output auf mehr Arbeit oder Kapital reagiert; λ<sub>F</sub> und λ<sub>C</sub> sind Niveauparameter. Daraus folgt GRTS<sub>F</sub> = (α/β)·K<sub>F</sub>/L<sub>F</sub> und GRTS<sub>C</sub> = (γ/δ)·K<sub>C</sub>/L<sub>C</sub>.</p>
 <p>Bei Cobb-Douglas-Technologien sind die Isoquanten <b>konvex</b>: Entlang einer Isoquante sinkt mit steigendem Arbeitseinsatz der Kapitaleinsatz, und wegen GRTS = (α/β)·K/L sinkt dann auch die GRTS. Je mehr Arbeit ein Sektor bereits einsetzt und je weniger Kapital, desto weniger Kapital ersetzt also eine weitere Einheit Arbeit.</p>
 <p>Im Tangentialpunkt gilt GRTS<sub>F</sub> = GRTS<sub>C</sub>, also (α/β)·K<sub>F</sub>/L<sub>F</sub> = (γ/δ)·K<sub>C</sub>/L<sub>C</sub>. ${de}</p>
-<p>Ist GRTS<sub>F</sub> &gt; GRTS<sub>C</sub>, ersetzt eine Einheit Arbeit im Nahrungsmittelsektor mehr Kapital als im Bekleidungssektor. Mehr Arbeit im Nahrungsmittelsektor und mehr Kapital im Bekleidungssektor erhöhen dann die Produktion beider Güter; bei GRTS<sub>F</sub> &lt; GRTS<sub>C</sub> gilt das Umgekehrte.</p>`],
+<p>Ist GRTS<sub>F</sub> &gt; GRTS<sub>C</sub>, ersetzt eine Einheit Arbeit im Nahrungsmittelsektor mehr Kapital als im Bekleidungssektor. Dann lohnt es sich, Arbeit vom Bekleidungs- in den Nahrungsmittelsektor zu verlagern und Kapital in die Gegenrichtung: Bei einer hinreichend kleinen Verlagerung steigen beide Produktionsmengen, wenn die Kapitalmenge je verlagerter Arbeitseinheit strikt zwischen GRTS<sub>C</sub> und GRTS<sub>F</sub> liegt. Bei GRTS<sub>F</sub> &lt; GRTS<sub>C</sub> gilt dasselbe mit umgekehrten Richtungen.</p>`],
  [`Derivation: marginal rate of technical substitution`,`<p>The MRTS can be expressed through the <b>marginal products</b>: MRTS = MP<sub>L</sub>/MP<sub>K</sub>. MP<sub>L</sub> and MP<sub>K</sub> are the additional output from one more unit of labour or capital.</p>
 <p>Both sectors produce with Cobb–Douglas production functions: F = λ<sub>F</sub>·L<sub>F</sub><sup>α</sup>·K<sub>F</sub><sup>β</sup> and C = λ<sub>C</sub>·L<sub>C</sub><sup>γ</sup>·K<sub>C</sub><sup>δ</sup>. The exponents α, β, γ and δ indicate how strongly output responds to more labour or capital; λ<sub>F</sub> and λ<sub>C</sub> are scale parameters. It follows that MRTS<sub>F</sub> = (α/β)·K<sub>F</sub>/L<sub>F</sub> and MRTS<sub>C</sub> = (γ/δ)·K<sub>C</sub>/L<sub>C</sub>.</p>
 <p>With Cobb–Douglas technologies the isoquants are <b>convex</b>: along an isoquant, capital input falls as labour input rises, and because MRTS = (α/β)·K/L, the MRTS falls as well. The more labour and the less capital a sector already uses, the less capital one more unit of labour replaces.</p>
 <p>At the point of tangency, MRTS<sub>F</sub> = MRTS<sub>C</sub>, i.e. (α/β)·K<sub>F</sub>/L<sub>F</sub> = (γ/δ)·K<sub>C</sub>/L<sub>C</sub>. ${en}</p>
-<p>If MRTS<sub>F</sub> &gt; MRTS<sub>C</sub>, one unit of labour replaces more capital in the food sector than in the clothing sector. More labour in the food sector and more capital in the clothing sector then raise the output of both goods; if MRTS<sub>F</sub> &lt; MRTS<sub>C</sub>, the reverse holds.</p>`]]},
+<p>If MRTS<sub>F</sub> &gt; MRTS<sub>C</sub>, one unit of labour replaces more capital in the food sector than in the clothing sector. It then pays to move labour from the clothing to the food sector and capital in the opposite direction: for a sufficiently small transfer, both outputs rise if the amount of capital exchanged per unit of labour lies strictly between MRTS<sub>C</sub> and MRTS<sub>F</sub>. If MRTS<sub>F</sub> &lt; MRTS<sub>C</sub>, the same holds with the directions reversed.</p>`]]},
  tasks:[
   {q:()=>D.A?['Den Punkt von A aus in den schattierten Bereich verschieben. Wie verändern sich die beiden Produktionsmengen?','Move the point from A into the shaded area. How do the two outputs change?']:['Den Punkt in den schattierten Bereich verschieben. Wie verändern sich die beiden Produktionsmengen?','Move the point into the shaded area. How do the two outputs change?'],
-   ok:()=>P.F>REFA().F*1.005&&P.C>REFA().C*1.005,fb:()=>tr(`Von beiden Gütern wird mehr hergestellt als ${D.A?'in A':'im Ausgangspunkt'}, und zwar mit denselben Mengen an Arbeit und Kapital. Die Faktorallokation ${D.A?'in A':'im Ausgangspunkt'} ist also nicht technisch effizient.`,`More of both goods is produced than ${D.A?'at A':'at the starting point'}, with the same amounts of labour and capital. The input allocation ${D.A?'at A':'at the starting point'} is therefore not technically efficient.`)},
+   ok:()=>P.F>REFA().F*(1+1e-6)&&P.C>REFA().C*(1+1e-6),fb:()=>tr(`Von beiden Gütern wird mehr hergestellt als ${D.A?'in A':'im Ausgangspunkt'}, und zwar mit denselben Mengen an Arbeit und Kapital. Die Faktorallokation ${D.A?'in A':'im Ausgangspunkt'} ist also nicht technisch effizient.`,`More of both goods is produced than ${D.A?'at A':'at the starting point'}, with the same amounts of labour and capital. The input allocation ${D.A?'at A':'at the starting point'} is therefore not technically efficient.`)},
   {q:()=>D.A?['Den Punkt auf die Kontraktkurve verschieben, ohne dass von einem Gut weniger hergestellt wird als in A. Was gilt dort für die Isoquanten?','Move the point onto the contract curve without producing less of either good than at A. What holds for the isoquants there?']:['Den Punkt auf die Kontraktkurve verschieben, ohne dass von einem Gut weniger hergestellt wird als im Ausgangspunkt. Was gilt dort für die Isoquanten?','Move the point onto the contract curve without producing less of either good than at the starting point. What holds for the isoquants there?'],
-   ok:()=>P.eff&&P.F>=REFA().F*0.995&&P.C>=REFA().C*0.995,fb:()=>tr(`Die Isoquanten tangieren sich: GRTS<sub>F</sub> = GRTS<sub>C</sub>${Number.isFinite(P.mF)?' = '+fmt(P.mF):''}. Von hier aus lässt sich von einem Gut nur noch mehr herstellen, wenn von dem anderen weniger hergestellt wird.`,`The isoquants are tangent: MRTS<sub>F</sub> = MRTS<sub>C</sub>${Number.isFinite(P.mF)?' = '+fmt(P.mF):''}. From here, more of one good can only be produced by producing less of the other.`)}],
+   ok:()=>P.eff&&P.F>=REFA().F*(1-1e-6)&&P.C>=REFA().C*(1-1e-6),fb:()=>tr(`Die Isoquanten tangieren sich: GRTS<sub>F</sub> = GRTS<sub>C</sub>${Number.isFinite(P.mF)?' = '+fmt(P.mF):''}. Von hier aus lässt sich von einem Gut nur noch mehr herstellen, wenn von dem anderen weniger hergestellt wird.`,`The isoquants are tangent: MRTS<sub>F</sub> = MRTS<sub>C</sub>${Number.isFinite(P.mF)?' = '+fmt(P.mF):''}. From here, more of one good can only be produced by producing less of the other.`)}],
  quiz:[
   {q:['Was gilt für eine Faktorallokation, bei der sich die Isoquanten der beiden Sektoren schneiden?','What holds for an input allocation at which the isoquants of the two sectors intersect?'],
    o:[['Von beiden Gütern lässt sich mehr herstellen, ohne zusätzliche Faktoren einzusetzen.','More of both goods can be produced without using additional inputs.'],['Nur von einem der beiden Güter lässt sich mehr herstellen.','Only one of the two goods can be produced in larger quantity.'],['Ein Teil der Arbeit oder des Kapitals wird nicht eingesetzt.','Part of the labour or capital is not used.']],c:0,
    e:['Zwischen zwei sich schneidenden Isoquanten liegt ein Bereich, in dem beide Produktionsmengen höher sind. Eingesetzt werden die Faktoren in jedem Punkt der Box vollständig; die Ineffizienz liegt in ihrer Aufteilung.','Between two intersecting isoquants lies an area in which both outputs are higher. Inputs are fully used at every point of the box; the inefficiency lies in how they are allocated.']},
-  {q:['In einem Punkt gilt GRTS<sub>F</sub> = 3 und GRTS<sub>C</sub> = 1. Eine kleine Menge Arbeit wird vom Bekleidungs- in den Nahrungsmittelsektor verlagert und im Gegenzug Kapital vom Nahrungsmittel- in den Bekleidungssektor. Bei welcher Kapitalmenge je Einheit Arbeit steigt die Produktion beider Güter?','At a point, MRTS<sub>F</sub> = 3 and MRTS<sub>C</sub> = 1. A small amount of labour is moved from the clothing to the food sector, and in return capital is moved from the food to the clothing sector. With how much capital per unit of labour does the output of both goods rise?'],
+  {q:['Angenommen, in einem inneren Punkt gilt GRTS<sub>F</sub> = 3 und GRTS<sub>C</sub> = 1. Eine kleine Menge Arbeit wird vom Bekleidungs- in den Nahrungsmittelsektor verlagert und im Gegenzug Kapital vom Nahrungsmittel- in den Bekleidungssektor. Bei welcher Kapitalmenge je Einheit Arbeit steigt die Produktion beider Güter?','Suppose MRTS<sub>F</sub> = 3 and MRTS<sub>C</sub> = 1 at an interior allocation. A small amount of labour is moved from the clothing to the food sector, and in return capital is moved from the food to the clothing sector. With how much capital per unit of labour does the output of both goods rise?'],
    o:[['2 Einheiten Kapital je Einheit Arbeit','2 units of capital per unit of labour'],['4 Einheiten Kapital je Einheit Arbeit','4 units of capital per unit of labour'],['0,5 Einheiten Kapital je Einheit Arbeit','0.5 units of capital per unit of labour']],c:0,
-   e:['Im Nahrungsmittelsektor ersetzt eine Einheit Arbeit drei Einheiten Kapital; er kann also bis zu drei Einheiten Kapital abgeben, ohne dass seine Produktion sinkt. Im Bekleidungssektor ersetzt eine Einheit Arbeit eine Einheit Kapital; er braucht also mindestens eine Einheit Kapital als Ausgleich. Jedes Verhältnis zwischen 1 und 3 erhöht beide Produktionsmengen, also auch 2. Bei 4 sinkt die Nahrungsmittelproduktion, bei 0,5 die Bekleidungsproduktion.','In the food sector one unit of labour replaces three units of capital, so it can give up to three units of capital without its output falling. In the clothing sector one unit of labour replaces one unit of capital, so it needs at least one unit of capital in compensation. Any ratio between 1 and 3 raises both outputs, including 2. With 4, food output falls; with 0.5, clothing output falls.']}]},
+   e:['Im Nahrungsmittelsektor ersetzt eine (kleine) Einheit Arbeit drei Einheiten Kapital, im Bekleidungssektor eine Einheit Kapital. Bei einer hinreichend kleinen Verlagerung steigt die Produktion beider Güter deshalb für jedes feste Austauschverhältnis strikt zwischen 1 und 3, also auch bei 2. Bei 4 sinkt die Nahrungsmittelproduktion, bei 0,5 die Bekleidungsproduktion.','In the food sector a (small) unit of labour replaces three units of capital, in the clothing sector one unit of capital. For a sufficiently small transfer, the output of both goods therefore rises for any fixed exchange ratio strictly between 1 and 3, including 2. With 4, food output falls; with 0.5, clothing output falls.']}]},
 2:{t:['Faktor­preise','Input prices'],
  h:['Wie beeinflussen Lohnsatz und Kapitalpreis den Faktoreinsatz der Unternehmen?','How do the wage and the rental rate of capital affect the input choices of firms?'],
- lq:['Das Faktorpreisverhältnis w/r verändern. Bei welchem Wert werden Arbeit und Kapital vollständig eingesetzt?','Change the factor price ratio w/r. At which value are labour and capital fully employed?'],
+ lq:['Das Faktorpreisverhältnis w/r verändern. Bei welchem Wert entspricht die Nachfrage nach beiden Faktoren jeweils dem vorhandenen Bestand?','Change the factor price ratio w/r. At what value does total demand for each input equal its available supply?'],
  body:()=>{const j=REFI(),R=D.pts[j],X=LETTER[j],w=fmt(wrPt(j)),i=INT();
-  const deI=i===1?' Für die anderen Punkte der Kontraktkurve ergeben sich andere Werte: Je mehr Nahrungsmittel hergestellt werden, desto mehr Arbeit wird benötigt, weil Nahrungsmittel arbeitsintensiver hergestellt werden. Arbeit wird dann relativ knapper, und w/r ist höher.'
-   :i===-1?' Für die anderen Punkte der Kontraktkurve ergeben sich andere Werte: Je mehr Nahrungsmittel hergestellt werden, desto mehr Kapital wird benötigt, weil Nahrungsmittel kapitalintensiver hergestellt werden. Kapital wird dann relativ knapper, und w/r ist niedriger.'
+  const deI=i===1?' Für die anderen Punkte der Kontraktkurve ergeben sich andere Werte: Bei unverändertem w/r würde eine Verlagerung zum arbeitsintensiveren Nahrungsmittelsektor die relative Nachfrage nach Arbeit erhöhen. Damit beide Faktormärkte geräumt sind, ist w/r bei mehr Nahrungsmitteln höher.'
+   :i===-1?' Für die anderen Punkte der Kontraktkurve ergeben sich andere Werte: Bei unverändertem w/r würde eine Verlagerung zum kapitalintensiveren Nahrungsmittelsektor die relative Nachfrage nach Kapital erhöhen. Damit beide Faktormärkte geräumt sind, ist w/r bei mehr Nahrungsmitteln niedriger.'
    :' Weil beide Sektoren Arbeit und Kapital im selben Verhältnis einsetzen, gilt dieses w/r für jeden Punkt der Kontraktkurve: Wie viel von welchem Gut hergestellt wird, ändert nichts daran, wie knapp Arbeit relativ zu Kapital ist.';
-  const enI=i===1?' Other points on the contract curve have different values: the more food is produced, the more labour is needed, because food is produced more labour-intensively. Labour then becomes relatively scarcer, and w/r is higher.'
-   :i===-1?' Other points on the contract curve have different values: the more food is produced, the more capital is needed, because food is produced more capital-intensively. Capital then becomes relatively scarcer, and w/r is lower.'
+  const enI=i===1?' Other points on the contract curve have different values: at an unchanged wage–rental ratio, a shift towards the more labour-intensive food sector would raise relative demand for labour. The market-clearing w/r is therefore higher when more food is produced.'
+   :i===-1?' Other points on the contract curve have different values: at an unchanged wage–rental ratio, a shift towards the more capital-intensive food sector would raise relative demand for capital. The market-clearing w/r is therefore lower when more food is produced.'
    :' Because both sectors use labour and capital in the same proportion, this w/r applies to every point on the contract curve: how much of which good is produced does not change how scarce labour is relative to capital.';
-  return [`<p>Auf vollkommen kompetitiven Faktormärkten zahlen alle Unternehmen denselben Lohnsatz w und denselben Kapitalpreis r. Eine <b>Isokostengerade</b> verbindet alle Kombinationen von Arbeit und Kapital mit denselben Kosten wL + rK. Jedes Unternehmen stellt seine Menge zu minimalen Kosten her: Die Isoquante tangiert die niedrigste erreichbare Isokostengerade. Die Isoquante hat die Steigung −GRTS, die Isokostengerade die Steigung −w/r; im Kostenminimum gilt also GRTS = w/r.</p>
+  return [`<p>Auf vollkommen kompetitiven Faktormärkten zahlen alle Unternehmen denselben Lohnsatz w und denselben Kapitalpreis r. Eine <b>Isokostengerade</b> verbindet alle Kombinationen von Arbeit und Kapital mit denselben Kosten wL + rK. Jedes Unternehmen stellt seine Menge zu minimalen Kosten her: Bei positiver Produktionsmenge tangiert die Isoquante die niedrigste erreichbare Isokostengerade. Die Isoquante hat die Steigung −GRTS, die Isokostengerade die Steigung −w/r; im Kostenminimum gilt also GRTS = w/r.</p>
 <p>Zu Beginn ist das Güterbündel in Punkt ${X} vorgegeben: ${n0(R.F)} Einheiten Nahrungsmittel und ${n0(R.C)} Einheiten Bekleidung. Der offene Punkt lässt sich entlang der Kontraktkurve verschieben; dann gelten die Mengen des neuen Punktes. Die beiden farbigen Punkte zeigen, welchen Faktoreinsatz jeder Sektor für seine Menge beim eingestellten w/r kostenminimal wählen würde: den Tangentialpunkt seiner Isoquante mit einer Isokostengeraden. Ist w/r niedrig, ist Arbeit relativ billig, und beide Sektoren setzen viel Arbeit und wenig Kapital ein. Zusammen fragen sie dann mehr Arbeit nach, als vorhanden ist, und weniger Kapital; die beiden Punkte liegen auseinander. Der Lohnsatz steigt daraufhin relativ zum Kapitalpreis.</p>
-<p>Nur bei einem Faktorpreisverhältnis fallen die beiden Punkte zusammen. Dann werden Arbeit und Kapital vollständig eingesetzt, und es gilt GRTS<sub>F</sub> = w/r = GRTS<sub>C</sub>: Die Faktorallokation liegt auf der Kontraktkurve, ohne dass jemand sie zentral plant. Für das Güterbündel in Punkt ${X} ist das bei w/r ≈ ${w} der Fall.${deI} Welches Güterbündel hergestellt wird, entscheidet die Nachfrage nach den Gütern (Schritt 4).</p>`,
-`<p>In perfectly competitive input markets, all firms pay the same wage w and the same rental rate r. An <b>isocost line</b> connects all combinations of labour and capital with the same cost wL + rK. Each firm produces its output at minimum cost: the isoquant is tangent to the lowest attainable isocost line. The isoquant has the slope −MRTS, the isocost line the slope −w/r; at the cost minimum, MRTS = w/r.</p>
+<p>Nur bei einem Faktorpreisverhältnis fallen die beiden Punkte in der Box zusammen. Dann fragen die Sektoren zusammen genau die vorhandene Arbeit und das vorhandene Kapital nach, die Faktormärkte sind geräumt, und es gilt GRTS<sub>F</sub> = w/r = GRTS<sub>C</sub>: Die Faktorallokation liegt auf der Kontraktkurve, ohne dass jemand sie zentral plant. Für das Güterbündel in Punkt ${X} ist das bei w/r ≈ ${w} der Fall.${deI} Welches Güterbündel hergestellt wird, entscheidet die Nachfrage nach den Gütern (Schritt 4).</p>`,
+`<p>In perfectly competitive input markets, all firms pay the same wage w and the same rental rate r. An <b>isocost line</b> connects all combinations of labour and capital with the same cost wL + rK. Each firm produces its output at minimum cost: with positive output, the isoquant is tangent to the lowest attainable isocost line. The isoquant has the slope −MRTS, the isocost line the slope −w/r; at the cost minimum, MRTS = w/r.</p>
 <p>At the start, the bundle at point ${X} is given: ${n0(R.F)} units of food and ${n0(R.C)} units of clothing. The open point can be moved along the contract curve; the quantities of the new point then apply. The two coloured points show which inputs each sector would choose for its output at the current w/r to minimise costs: the point of tangency between its isoquant and an isocost line. If w/r is low, labour is relatively cheap, and both sectors use much labour and little capital. Together they then demand more labour than is available and less capital; the two points lie apart. The wage then rises relative to the rental rate.</p>
-<p>Only at one factor price ratio do the two points coincide. Then labour and capital are fully employed, and MRTS<sub>F</sub> = w/r = MRTS<sub>C</sub>: the input allocation lies on the contract curve without anyone planning it centrally. For the bundle at point ${X} this is the case at w/r ≈ ${w}.${enI} Which bundle is produced depends on the demand for goods (step 4).</p>`]},
+<p>Only at one factor price ratio do the two points in the box coincide. Then the sectors together demand exactly the available labour and capital, the input markets clear, and MRTS<sub>F</sub> = w/r = MRTS<sub>C</sub>: the input allocation lies on the contract curve without anyone planning it centrally. For the bundle at point ${X} this is the case at w/r ≈ ${w}.${enI} Which bundle is produced depends on the demand for goods (step 4).</p>`]},
  more:()=>{const s=D.same,w=fmt(D.wrEq);
   return [[`Herleitung: kostenminimaler Faktoreinsatz`,`<p>Für den Nahrungsmittelsektor lautet die Bedingung GRTS<sub>F</sub> = (α/β)·K<sub>F</sub>/L<sub>F</sub> = w/r. Umgestellt ergibt sich K<sub>F</sub>/L<sub>F</sub> = (β/α)·w/r. Alle kostenminimalen Faktoreinsätze des Nahrungsmittelsektors liegen deshalb auf einem <b>Faktoreinsatzstrahl</b> aus seiner Ecke mit dieser positiven Steigung, gleichgültig, wie viel er herstellt. Für den Bekleidungssektor gilt entsprechend K<sub>C</sub>/L<sub>C</sub> = (δ/γ)·w/r. Steigt w/r, werden beide Strahlen steiler.</p>
 <p>Fragen die Sektoren zusammen mehr Arbeit nach, als vorhanden ist, und weniger Kapital, steigt w/r. Im umgekehrten Fall sinkt w/r. Geräumt sind beide Faktormärkte, wenn beide Strahlen im vorgegebenen Punkt auf der Kontraktkurve enden.</p>
@@ -388,23 +399,23 @@ ${A?`<p>At point A, the isoquants for ${n0(A.F)} units of food and ${n0(A.C)} un
 <p>${s?`Here both sectors use labour and capital in the same proportion (α/β = γ/δ). Their rays are then parallel, and the input markets clear only at w/r = (α/β)·K̄/L̄ ≈ ${w}, for every point on the diagonal.`:`Because the sectors use labour and capital in different proportions (α/β ≠ γ/δ), each point on the contract curve has a different factor price ratio at which the input markets clear. If both sectors had the same ratio, their rays would be parallel; the input markets would then clear only at w/r = (α/β)·K̄/L̄, for every point on the diagonal.`}</p>`]]},
  tasks:[
   {q:['Den Regler für w/r nach rechts verschieben. Wie verändert sich der kostenminimale Faktoreinsatz der beiden Sektoren?','Move the w/r slider to the right. How does the cost-minimising input choice of the two sectors change?'],
-   ok:()=>S.wr>=STEP0.wr*1.3,fb:()=>tr('Arbeit wird relativ teurer. Beide Sektoren ersetzen Arbeit durch Kapital: Ihre Punkte wandern entlang der Isoquanten zu mehr Kapital und weniger Arbeit, und die Faktoreinsatzstrahlen werden steiler.','Labour becomes relatively more expensive. Both sectors replace labour by capital: their points move along the isoquants towards more capital and less labour, and the input rays become steeper.')},
+   ok:()=>S.wr>STEP0.wr*(1+1e-6),fb:()=>tr('Arbeit wird relativ teurer. Beide Sektoren ersetzen Arbeit durch Kapital: Ihre Punkte wandern entlang der Isoquanten zu mehr Kapital und weniger Arbeit, und die Faktoreinsatzstrahlen werden steiler.','Labour becomes relatively more expensive. Both sectors replace labour by capital: their points move along the isoquants towards more capital and less labour, and the input rays become steeper.')},
   {q:['Das Faktorpreisverhältnis einstellen, bei dem die beiden Sektoren zusammen genau die vorhandene Arbeit und das vorhandene Kapital nachfragen.','Set the factor price ratio at which the two sectors together demand exactly the available labour and capital.'],
    ok:()=>FM&&FM.ok,fb:()=>tr(`Bei w/r = ${fmt(S.wr,3)} fallen die kostenminimalen Faktoreinsätze beider Sektoren in einem Punkt der Kontraktkurve zusammen. Dort gilt GRTS<sub>F</sub> = w/r = GRTS<sub>C</sub>.`,`At w/r = ${fmt(S.wr,3)} the cost-minimising inputs of both sectors coincide at one point on the contract curve. There MRTS<sub>F</sub> = w/r = MRTS<sub>C</sub>.`)},
   {show:()=>D.pts.length>2,
    q:['Den offenen Punkt entlang der Kontraktkurve zu D ziehen und w/r erneut so einstellen, dass die Faktormärkte geräumt sind. Wie verändert sich w/r gegenüber Punkt C?','Drag the open point along the contract curve to D and again set w/r so that the input markets clear. How does w/r change compared with point C?'],
-   ok:()=>FM&&FM.ok&&D.pts.length>2&&Math.abs(S.lf-D.pts[2].lf)<0.04*S.L,
-   fb:()=>{const wC=wrPt(1),wD=wrAt(S.lf,S.kf),d=Math.abs(wD/wC-1)<1e-6?0:wD>wC?1:-1,a=fmt(wD,3),b=fmt(wC,3);
+   ok:()=>FM&&FM.ok&&D.pts.length>2&&Math.abs(S.lf-D.pts[2].lf)<1e-9*S.L,
+   fb:()=>{const wC=wrPt(1),wD=wrPt(2),d=Math.abs(wD/wC-1)<1e-6?0:wD>wC?1:-1,a=fmt(wD,3),b=fmt(wC,3);
     return d===0?tr(`Unverändert (w/r = ${a} wie in Punkt C): Beide Sektoren setzen Arbeit und Kapital im selben Verhältnis ein. Mehr Nahrungsmittel und weniger Bekleidung ändern deshalb nichts daran, wie knapp Arbeit relativ zu Kapital ist.`,`Unchanged (w/r = ${a} as at point C): both sectors use labour and capital in the same proportion. More food and less clothing therefore do not change how scarce labour is relative to capital.`)
-     :d>0?tr(`Höher (w/r = ${a} statt ${b} in Punkt C): In D werden mehr Nahrungsmittel hergestellt, die arbeitsintensiver sind. Arbeit wird relativ knapper, der Lohnsatz steigt relativ zum Kapitalpreis.`,`Higher (w/r = ${a} instead of ${b} at point C): at D more food is produced, which is more labour-intensive. Labour becomes relatively scarcer, and the wage rises relative to the rental rate.`)
-     :tr(`Niedriger (w/r = ${a} statt ${b} in Punkt C): In D werden mehr Nahrungsmittel hergestellt, die kapitalintensiver sind. Kapital wird relativ knapper, der Kapitalpreis steigt relativ zum Lohnsatz.`,`Lower (w/r = ${a} instead of ${b} at point C): at D more food is produced, which is more capital-intensive. Capital becomes relatively scarcer, and the rental rate rises relative to the wage.`)}}],
+     :d>0?tr(`Höher (w/r = ${a} statt ${b} in Punkt C): In D werden mehr Nahrungsmittel hergestellt, die arbeitsintensiver sind. Damit beide Faktormärkte geräumt sind, muss Arbeit relativ teurer werden: Der Lohnsatz steigt relativ zum Kapitalpreis.`,`Higher (w/r = ${a} instead of ${b} at point C): at D more food is produced, which is more labour-intensive. For both input markets to clear, labour must become relatively more expensive: the wage rises relative to the rental rate.`)
+     :tr(`Niedriger (w/r = ${a} statt ${b} in Punkt C): In D werden mehr Nahrungsmittel hergestellt, die kapitalintensiver sind. Damit beide Faktormärkte geräumt sind, muss Kapital relativ teurer werden: Der Kapitalpreis steigt relativ zum Lohnsatz.`,`Lower (w/r = ${a} instead of ${b} at point C): at D more food is produced, which is more capital-intensive. For both input markets to clear, capital must become relatively more expensive: the rental rate rises relative to the wage.`)}}],
  quiz:[
   {q:['Angenommen, die beiden Sektoren fragen zusammen mehr Kapital nach, als vorhanden ist, und weniger Arbeit. Was folgt?','Suppose the two sectors together demand more capital than is available and less labour. What follows?'],
    o:[['Der Kapitalpreis steigt relativ zum Lohnsatz; w/r sinkt.','The rental rate rises relative to the wage; w/r falls.'],['Der Lohnsatz steigt relativ zum Kapitalpreis; w/r steigt.','The wage rises relative to the rental rate; w/r rises.'],['Die Faktormärkte sind geräumt.','The input markets clear.']],c:0,
    e:['Kapital ist zu diesen Preisen knapp, Arbeit im Überschuss vorhanden. Der Kapitalpreis r steigt relativ zum Lohnsatz w, also sinkt w/r. Daraufhin setzen beide Sektoren mehr Arbeit und weniger Kapital ein.','At these prices capital is scarce and labour in excess supply. The rental rate r rises relative to the wage w, so w/r falls. Both sectors then use more labour and less capital.']},
-  {q:['Warum liegt die Faktorallokation bei vollkommenem Wettbewerb auf den Faktormärkten auf der Kontraktkurve?','Why does the input allocation under perfect competition in input markets lie on the contract curve?'],
+  {q:['Warum liegt die Faktorallokation im Wettbewerbsgleichgewicht auf den Faktormärkten auf der Kontraktkurve?','Why does the input allocation in a competitive equilibrium of the input markets lie on the contract curve?'],
    o:[['Alle Unternehmen minimieren ihre Kosten zu denselben Faktorpreisen w und r.','All firms minimise costs at the same input prices w and r.'],['Der Staat teilt die Faktoren entlang der Kontraktkurve zu.','The government allocates inputs along the contract curve.'],['Im Wettbewerb setzen beide Sektoren gleich viel Arbeit ein.','Under competition both sectors use the same amount of labour.']],c:0,
-   e:['Kostenminimierung bedeutet GRTS = w/r. Da w/r für alle Unternehmen gleich ist, stimmen die GRTS überein, und die Faktorallokation liegt auf der Kontraktkurve.','Cost minimisation means MRTS = w/r. Since w/r is the same for all firms, the MRTS are equal and the input allocation lies on the contract curve.']}]},
+   e:['Bei positiver Produktion beider Güter bedeutet Kostenminimierung GRTS = w/r. Da w/r für alle Unternehmen gleich ist, stimmen die GRTS überein. Sind zudem die Faktormärkte geräumt, werden genau die vorhandenen Faktoren eingesetzt, und die Faktorallokation liegt auf der Kontraktkurve.','With positive output of both goods, cost minimisation means MRTS = w/r. Since w/r is the same for all firms, the MRTS are equal. If, in addition, the input markets clear, exactly the available inputs are used, and the input allocation lies on the contract curve.']}]},
 3:{t:['Produktions­möglich­keiten','Production possibilities'],
  h:['Wie entsteht aus der Kontraktkurve die Produktionsmöglichkeitsgrenze?','How is the production possibility frontier derived from the contract curve?'],
  lq:['Den Punkt entlang der Kontraktkurve verschieben. Welche Güterbündel lassen sich mit einer technisch effizienten Faktorallokation herstellen?','Move the point along the contract curve. Which bundles of goods can be produced with a technically efficient input allocation?'],
@@ -432,13 +443,13 @@ ${A?`<p>At point A, the isoquants for ${n0(A.F)} units of food and ${n0(A.C)} un
       :['Nur bei gleichen Faktorintensitäten (α/β = γ/δ) und konstanten Skalenerträgen wäre die Grenze eine Gerade.','Only with equal factor intensities (α/β = γ/δ) and constant returns to scale would the frontier be a straight line.'];
     de=`Die Grenze ist nach außen gewölbt: Die GRT nimmt entlang der Grenze nach rechts unten zu. Hier hat das ${R.length>1?'zwei Gründe':'einen Grund'}. ${R.join(' ')} ${tail[0]}`;
     en=`The frontier bows outwards: the MRT increases along the frontier towards the bottom right. Here there ${E.length>1?'are two reasons':'is one reason'}. ${E.join(' ')} ${tail[1]}`}
-  return [[`Herleitung: Grenzkosten und Wölbung der Grenze`,`<p>Für eine weitere Einheit Nahrungsmittel werden Faktoren im Wert von MC<sub>F</sub> benötigt. Im Bekleidungssektor hätten diese Faktoren MC<sub>F</sub>/MC<sub>C</sub> Einheiten Bekleidung hergestellt, weil eine Einheit Bekleidung MC<sub>C</sub> kostet. Das ist die GRT.</p><p>${de}</p>`],
- [`Derivation: marginal costs and the shape of the frontier`,`<p>One more unit of food requires inputs worth MC<sub>F</sub>. In the clothing sector these inputs would have produced MC<sub>F</sub>/MC<sub>C</sub> units of clothing, because one unit of clothing costs MC<sub>C</sub>. This is the MRT.</p><p>${en}</p>`]]},
+  return [[`Herleitung: Grenzkosten und Wölbung der Grenze`,`<p>Im inneren effizienten Punkt minimieren beide Sektoren ihre Kosten zu denselben Faktorpreisen. Eine zusätzliche Einheit Nahrungsmittel erfordert 1/MP<sub>L,F</sub> zusätzliche Arbeitseinheiten zum Lohn w, also MC<sub>F</sub> = w/MP<sub>L,F</sub>; ebenso MC<sub>C</sub> = w/MP<sub>L,C</sub>. Wird eine kleine Menge Arbeit vom Bekleidungs- in den Nahrungsmittelsektor verlagert, steigt F je Einheit um MP<sub>L,F</sub>, und C sinkt um MP<sub>L,C</sub>. Damit ergibt sich GRT = MP<sub>L,C</sub>/MP<sub>L,F</sub> = MC<sub>F</sub>/MC<sub>C</sub>. An den Endpunkten der Grenze ist die GRT ein einseitiger Grenzwert.</p><p>${de}</p>`],
+ [`Derivation: marginal costs and the shape of the frontier`,`<p>At an interior efficient allocation, both sectors minimise costs at the same input prices. One more unit of food requires 1/MP<sub>L,F</sub> additional units of labour at wage w, so MC<sub>F</sub> = w/MP<sub>L,F</sub>; likewise MC<sub>C</sub> = w/MP<sub>L,C</sub>. If a small amount of labour moves from the clothing to the food sector, F rises by MP<sub>L,F</sub> per unit and C falls by MP<sub>L,C</sub>. It follows that MRT = MP<sub>L,C</sub>/MP<sub>L,F</sub> = MC<sub>F</sub>/MC<sub>C</sub>. At the end points of the frontier the MRT is a one-sided limit.</p><p>${en}</p>`]]},
  tasks:[
   {q:['Den Punkt entlang der Kontraktkurve nach rechts oben verschieben. Wie verändert sich die Bekleidungsproduktion?','Move the point up and to the right along the contract curve. How does clothing output change?'],
-   ok:()=>S.lf>STEP0.lf+0.1*S.L,fb:()=>tr('Mehr Arbeit und Kapital im Nahrungsmittelsektor bedeuten weniger Faktoren für die Bekleidungsproduktion. Die Bekleidungsproduktion sinkt, und das Güterbündel wandert entlang der Grenze nach rechts unten.','More labour and capital in the food sector leave fewer inputs for clothing. Clothing output falls, and the bundle moves down and to the right along the frontier.')},
+   ok:()=>P.C<STEP0.C*(1-1e-6),fb:()=>tr('Mehr Arbeit und Kapital im Nahrungsmittelsektor bedeuten weniger Faktoren für die Bekleidungsproduktion. Die Bekleidungsproduktion sinkt, und das Güterbündel wandert entlang der Grenze nach rechts unten.','More labour and capital in the food sector leave fewer inputs for clothing. Clothing output falls, and the bundle moves down and to the right along the frontier.')},
   {show:()=>D.pts.length>2,
-   q:['Den Punkt nacheinander zu B, C und D verschieben. Wie verändert sich die GRT?','Move the point to B, C and D in turn. How does the MRT change?'],
+   q:['Die Punkte B, C und D auf der Kontraktkurve aufsuchen. Wie verändert sich die GRT von B über C nach D?','Visit the points B, C and D on the contract curve. How does the MRT change from B through C to D?'],
    ok:()=>D.pts.length>2&&[0,1,2].every(i=>VIS[i]),fb:()=>{const g=[0,1,2].map(i=>fmt(D.grt(D.pts[i].lf)));
     return D.lin?tr(`Die GRT ist in allen drei Punkten gleich (${g[0]}): Die Grenze ist eine Gerade.`,`The MRT is the same at all three points (${g[0]}): the frontier is a straight line.`)
      :tr(`Die GRT steigt von ${g[0]} in Punkt B über ${g[1]} in Punkt C auf ${g[2]} in Punkt D: Je mehr Nahrungsmittel hergestellt werden, desto mehr Bekleidung kostet jede weitere Einheit Nahrungsmittel.`,`The MRT rises from ${g[0]} at point B via ${g[1]} at point C to ${g[2]} at point D: the more food is produced, the more clothing each additional unit of food costs.`)}}],
@@ -446,24 +457,26 @@ ${A?`<p>At point A, the isoquants for ${n0(A.F)} units of food and ${n0(A.C)} un
   {q:['Was gibt die Grenzrate der Transformation an?','What does the marginal rate of transformation measure?'],
    o:[['Wie viel Bekleidung aufgegeben werden muss, um eine Einheit Nahrungsmittel mehr herzustellen','How much clothing must be given up to produce one more unit of food'],['Wie viel Bekleidung der Haushalt für eine Einheit Nahrungsmittel aufzugeben bereit ist','How much clothing the household is willing to give up for one unit of food'],['Wie viel Kapital eine Einheit Arbeit ersetzen kann','How much capital one unit of labour can replace']],c:0,
    e:['Die GRT beschreibt die Produktionsmöglichkeiten. Die Bereitschaft des Haushalts, Bekleidung für Nahrungsmittel aufzugeben, ist die Grenzrate der Substitution (GRS); der Ersatz von Kapital durch Arbeit ist die GRTS.','The MRT describes production possibilities. The household’s willingness to give up clothing for food is the marginal rate of substitution (MRS); the substitution of capital by labour is the MRTS.']},
-  {q:['Ein Güterbündel liegt unterhalb der Produktionsmöglichkeitsgrenze. Was bedeutet das in diesem Modell?','A bundle lies below the production possibility frontier. What does this mean in this model?'],
+  {q:['Angenommen, ein produziertes Güterbündel liegt unterhalb der Produktionsmöglichkeitsgrenze. Was folgt für die Faktorallokation?','Suppose the output bundle lies below the production possibility frontier. What follows for the input allocation?'],
    o:[['Die Faktorallokation ist nicht technisch effizient.','The input allocation is not technically efficient.'],['Das Güterbündel ist mit den vorhandenen Faktoren nicht herstellbar.','The bundle cannot be produced with the available inputs.'],['Die GRT ist dort gleich null.','The MRT is zero there.']],c:0,
    e:['In der Box werden alle Faktoren eingesetzt. Ein Güterbündel unterhalb der Grenze entsteht daher nur durch eine Faktorallokation außerhalb der Kontraktkurve. Nicht herstellbar sind Güterbündel oberhalb der Grenze.','All inputs are used in the box, so a bundle below the frontier can only result from an input allocation off the contract curve. Bundles above the frontier cannot be produced.']}]},
 4:{t:['Gleich­gewicht','Equilibrium'],
  h:['Welches der technisch effizienten Güterbündel wird in einer geschlossenen Volkswirtschaft im Gleichgewicht produziert und konsumiert?','Which of the technically efficient bundles is produced and consumed in equilibrium in a closed economy?'],
  lq:[`Das Preisverhältnis ${PRS} verändern. Bei welchem Güterbündel auf der Produktionsmöglichkeitsgrenze stimmen Produktion und Nachfrage überein?`,`Change the price ratio ${PRS}. At which bundle on the production possibility frontier do production and demand coincide?`],
  body:[`<p>Alle Güterbündel auf der Produktionsmöglichkeitsgrenze sind technisch effizient. Welches davon hergestellt werden sollte, hängt von den Präferenzen ab. Der Einfachheit halber wird ein <b>repräsentativer Haushalt</b> unterstellt: Alle Haushalte haben dieselben Präferenzen, und man kann so rechnen, als gäbe es nur einen. Ihm gehören die Produktionsfaktoren und die Unternehmen. Sein Einkommen aus Löhnen, Kapitalerträgen und Gewinnen entspricht daher dem Wert der Produktion: wL̄ + rK̄ + π<sub>F</sub> + π<sub>C</sub> = p<sub>F</sub>·F + p<sub>C</sub>·C.</p>
-<p>Die <b>Grenzrate der Substitution</b> GRS gibt an, auf wie viel Bekleidung der Haushalt für eine weitere Einheit Nahrungsmittel zu verzichten bereit ist; die Indifferenzkurve hat die Steigung −GRS. <b>Output-Effizienz</b> liegt bei dem Güterbündel vor, bei dem eine Indifferenzkurve die Grenze tangiert. Weil die Grenze die Steigung −GRT hat, gilt dort im inneren Optimum GRS = GRT.</p>
-<table class="mk"><caption>Zwei Effizienzbegriffe</caption><thead><tr><th></th><th>Technische Effizienz</th><th>Output-Effizienz</th></tr></thead><tbody><tr><th>Frage</th><td>Wie werden Arbeit und Kapital auf die Sektoren aufgeteilt?</td><td>Welches Güterbündel wird hergestellt?</td></tr><tr><th>Grafik</th><td>Kontraktkurve bzw. Produktionsmöglichkeitsgrenze</td><td>Tangentialpunkt von Grenze und Indifferenzkurve</td></tr><tr><th>Bedingung (inneres Optimum)</th><td>GRTS<sub>F</sub> = GRTS<sub>C</sub></td><td>GRS = GRT</td></tr></tbody></table>
-<p>Auf Wettbewerbsmärkten wird dieses Güterbündel über die Preise p<sub>F</sub> (Nahrungsmittel) und p<sub>C</sub> (Bekleidung) erreicht; es kommt nur auf das Preisverhältnis p<sub>F</sub>/p<sub>C</sub> an. Die Unternehmen wählen bei gegebenen Preisen das Güterbündel mit dem höchsten Produktionswert; werden beide Güter hergestellt, gilt dort GRT = p<sub>F</sub>/p<sub>C</sub>. Die Preisgerade durch das produzierte Güterbündel hat die Steigung −p<sub>F</sub>/p<sub>C</sub> und ist zugleich die Budgetgerade des Haushalts. Er fragt das Güterbündel nach, bei dem GRS = p<sub>F</sub>/p<sub>C</sub> gilt. Besteht bei einem Gut eine Überschussnachfrage, steigt sein relativer Preis. Im Gleichgewicht sind beide Märkte geräumt, und es gilt GRS = p<sub>F</sub>/p<sub>C</sub> = GRT.</p>
+<p>Die <b>Grenzrate der Substitution</b> GRS gibt an, auf wie viel Bekleidung der Haushalt für eine weitere Einheit Nahrungsmittel zu verzichten bereit ist; die Indifferenzkurve hat die Steigung −GRS. <b>Output-effizient</b> ist das erreichbare Güterbündel mit dem höchsten Nutzen für den repräsentativen Haushalt. Im inneren Optimum tangiert die Indifferenzkurve dort die Produktionsmöglichkeitsgrenze; weil die Grenze die Steigung −GRT hat, gilt GRS = GRT.</p>
+<div class="scroll"><table class="mk"><caption>Zwei Effizienzbegriffe</caption><thead><tr><th></th><th>Technische Effizienz</th><th>Output-&shy;Effizienz</th></tr></thead><tbody><tr><th>Frage</th><td>Wie werden Arbeit und Kapital auf die Sektoren aufgeteilt?</td><td>Welches Güterbündel wird hergestellt?</td></tr><tr><th>Grafik</th><td>Kontraktkurve bzw. Produktionsmöglichkeitsgrenze</td><td>Tangentialpunkt von Grenze und Indifferenzkurve</td></tr><tr><th>Bedingung (inneres Optimum)</th><td>GRTS<sub>F</sub> = GRTS<sub>C</sub></td><td>GRS = GRT</td></tr></tbody></table></div>
+<p>Auf Wettbewerbsmärkten wird dieses Güterbündel über die Preise p<sub>F</sub> (Nahrungsmittel) und p<sub>C</sub> (Bekleidung) erreicht; es kommt nur auf das Preisverhältnis p<sub>F</sub>/p<sub>C</sub> an. Die Unternehmen maximieren bei gegebenen Güter- und Faktorpreisen ihre Gewinne. Sind die Faktormärkte geräumt, hat das produzierte Güterbündel bei diesen Güterpreisen den höchstmöglichen Wert; werden beide Güter hergestellt, gilt dort GRT = p<sub>F</sub>/p<sub>C</sub>. Die Preisgerade durch das produzierte Güterbündel hat die Steigung −p<sub>F</sub>/p<sub>C</sub> und ist zugleich die Budgetgerade des Haushalts. Im inneren Haushaltsoptimum gilt GRS = p<sub>F</sub>/p<sub>C</sub>.</p>
+<p>Die <b>Überschussnachfrage</b> z ist die Differenz zwischen nachgefragter und produzierter Menge. Der Haushalt gibt sein gesamtes Einkommen aus, und dieses entspricht dem Produktionswert. Deshalb gilt bei jedem Preisverhältnis das <b>Walras-Gesetz</b> p<sub>F</sub>·z<sub>F</sub> + p<sub>C</sub>·z<sub>C</sub> = 0; sind beide Preise positiv, ist mit einem Markt auch der andere geräumt. Besteht bei einem Gut eine Überschussnachfrage, steigt sein relativer Preis. Im Gleichgewicht sind beide Märkte geräumt, und es gilt GRS = p<sub>F</sub>/p<sub>C</sub> = GRT.</p>
 <div class="sumbox"><b>Zusammenfassung: Bedingungen im Wettbewerbsgleichgewicht (inneres Optimum)</b><ul><li>Technische Effizienz: GRTS<sub>F</sub> = w/r = GRTS<sub>C</sub> (Schritte 1 und 2)</li><li>Produktionsentscheidung: GRT = MC<sub>F</sub>/MC<sub>C</sub> = p<sub>F</sub>/p<sub>C</sub> (Schritte 3 und 4)</li><li>Output-Effizienz: GRS = p<sub>F</sub>/p<sub>C</sub> = GRT (Schritt 4)</li></ul></div>`,
 `<p>All bundles on the production possibility frontier are technically efficient. Which of them should be produced depends on preferences. For simplicity, a <b>representative household</b> is assumed: all households have the same preferences, and one can calculate as if there were only one. It owns the inputs and the firms. Its income from wages, returns to capital and profits therefore equals the value of production: wL̄ + rK̄ + π<sub>F</sub> + π<sub>C</sub> = p<sub>F</sub>·F + p<sub>C</sub>·C.</p>
-<p>The <b>marginal rate of substitution</b> MRS states how much clothing the household is willing to give up for one more unit of food; the indifference curve has the slope −MRS. <b>Output efficiency</b> holds at the bundle where an indifference curve is tangent to the frontier. Because the frontier has the slope −MRT, MRS = MRT holds there at an interior optimum.</p>
-<table class="mk"><caption>Two notions of efficiency</caption><thead><tr><th></th><th>Technical efficiency</th><th>Output efficiency</th></tr></thead><tbody><tr><th>Question</th><td>How are labour and capital divided between the sectors?</td><td>Which bundle of goods is produced?</td></tr><tr><th>Diagram</th><td>Contract curve or production possibility frontier</td><td>Tangency of frontier and indifference curve</td></tr><tr><th>Condition (interior optimum)</th><td>MRTS<sub>F</sub> = MRTS<sub>C</sub></td><td>MRS = MRT</td></tr></tbody></table>
-<p>In competitive markets this bundle is reached through the prices p<sub>F</sub> (food) and p<sub>C</sub> (clothing); only the price ratio p<sub>F</sub>/p<sub>C</sub> matters. At given prices, firms choose the bundle with the highest value of production; if both goods are produced, MRT = p<sub>F</sub>/p<sub>C</sub> there. The price line through the produced bundle has the slope −p<sub>F</sub>/p<sub>C</sub> and is also the household’s budget line. The household demands the bundle at which MRS = p<sub>F</sub>/p<sub>C</sub>. If there is excess demand for a good, its relative price rises. In equilibrium both markets clear, and MRS = p<sub>F</sub>/p<sub>C</sub> = MRT.</p>
+<p>The <b>marginal rate of substitution</b> MRS states how much clothing the household is willing to give up for one more unit of food; the indifference curve has the slope −MRS. The <b>output-efficient</b> bundle maximises the representative household’s utility among feasible bundles. At an interior optimum, the indifference curve is tangent to the production possibility frontier there; because the frontier has the slope −MRT, MRS = MRT.</p>
+<div class="scroll"><table class="mk"><caption>Two notions of efficiency</caption><thead><tr><th></th><th>Technical efficiency</th><th>Output efficiency</th></tr></thead><tbody><tr><th>Question</th><td>How are labour and capital divided between the sectors?</td><td>Which bundle of goods is produced?</td></tr><tr><th>Diagram</th><td>Contract curve or production possibility frontier</td><td>Tangency of frontier and indifference curve</td></tr><tr><th>Condition (interior optimum)</th><td>MRTS<sub>F</sub> = MRTS<sub>C</sub></td><td>MRS = MRT</td></tr></tbody></table></div>
+<p>In competitive markets this bundle is reached through the prices p<sub>F</sub> (food) and p<sub>C</sub> (clothing); only the price ratio p<sub>F</sub>/p<sub>C</sub> matters. Firms maximise profits at given output and input prices. When input markets clear, the resulting output bundle maximises the value of production at these output prices; if both goods are produced, MRT = p<sub>F</sub>/p<sub>C</sub> there. The price line through the produced bundle has the slope −p<sub>F</sub>/p<sub>C</sub> and is also the household’s budget line. At an interior household optimum, MRS = p<sub>F</sub>/p<sub>C</sub>.</p>
+<p><b>Excess demand</b> z equals quantity demanded minus quantity produced. The household spends its entire income, which equals the value of production. Walras’ law p<sub>F</sub>·z<sub>F</sub> + p<sub>C</sub>·z<sub>C</sub> = 0 therefore holds at every price ratio; if both prices are positive, clearing one market implies that the other also clears. If there is excess demand for a good, its relative price rises. In equilibrium both markets clear, and MRS = p<sub>F</sub>/p<sub>C</sub> = MRT.</p>
 <div class="sumbox"><b>Summary: conditions in competitive equilibrium (interior optimum)</b><ul><li>Technical efficiency: MRTS<sub>F</sub> = w/r = MRTS<sub>C</sub> (steps 1 and 2)</li><li>Production decision: MRT = MC<sub>F</sub>/MC<sub>C</sub> = p<sub>F</sub>/p<sub>C</sub> (steps 3 and 4)</li><li>Output efficiency: MRS = p<sub>F</sub>/p<sub>C</sub> = MRT (step 4)</li></ul></div>`],
- more:[[`Vertiefung: Warum ein repräsentativer Haushalt?`,`<p>Haben alle Haushalte dieselben Präferenzen U = F<sup>θ</sup>·C<sup>1−θ</sup>, gibt jeder den Anteil θ seines Einkommens für Nahrungsmittel aus. Die gesamte Nachfrage hängt dann nur vom gesamten Einkommen ab, und man kann so rechnen, als gäbe es nur einen Haushalt. Bekleidung dient als Recheneinheit (p<sub>C</sub> = 1).</p>`],
- [`Going further: why a representative household?`,`<p>If all households have the same preferences U = F<sup>θ</sup>·C<sup>1−θ</sup>, each spends the share θ of its income on food. Total demand then depends only on total income, and one can calculate as if there were only one household. Clothing serves as the numéraire (p<sub>C</sub> = 1).</p>`]],
+ more:[[`Vertiefung: Warum ein repräsentativer Haushalt?`,`<p>Haben alle Haushalte dieselben Präferenzen U = F<sup>θ</sup>·C<sup>1−θ</sup>, gibt jeder den Anteil θ seines Einkommens für Nahrungsmittel aus. Bei gegebenen Preisen hängt die gesamte Nachfrage damit nur vom gesamten Einkommen ab, und man kann so rechnen, als gäbe es nur einen Haushalt. Bekleidung dient als Recheneinheit (p<sub>C</sub> = 1).</p>`],
+ [`Going further: why a representative household?`,`<p>If all households have the same preferences U = F<sup>θ</sup>·C<sup>1−θ</sup>, each spends the share θ of its income on food. At given prices, total demand then depends only on total income, and one can calculate as if there were only one household. Clothing serves as the numéraire (p<sub>C</sub> = 1).</p>`]],
  tasks:[
   {q:[`Das Preisverhältnis ${PRS} mit dem Regler oder durch Ziehen des produzierten Güterbündels so einstellen, dass das nachgefragte Güterbündel mit dem produzierten übereinstimmt.`,`Using the slider or by dragging the produced bundle, set the price ratio ${PRS} so that the demanded bundle coincides with the produced bundle.`],
    ok:()=>MK&&isEqP(S.p),fb:()=>tr(`Hier tangiert die Indifferenzkurve die Grenze: GRS = ${PRS} = GRT = ${fmt(D.pA,3)}. Kein anderes Güterbündel auf der Grenze bringt dem repräsentativen Haushalt einen höheren Nutzen.`,`Here the indifference curve is tangent to the frontier: MRS = ${PRS} = MRT = ${fmt(D.pA,3)}. No other bundle on the frontier gives the representative household higher utility.`)},
@@ -473,29 +486,29 @@ ${A?`<p>At point A, the isoquants for ${n0(A.F)} units of food and ${n0(A.C)} un
   {q:['Welche zusätzliche Bedingung muss ein Güterbündel auf der Produktionsmöglichkeitsgrenze erfüllen, damit Output-Effizienz vorliegt (inneres Optimum)?','Which additional condition must a bundle on the production possibility frontier satisfy for output efficiency (interior optimum)?'],
    o:[['GRS = GRT','MRS = MRT'],['GRTS<sub>F</sub> = GRTS<sub>C</sub>','MRTS<sub>F</sub> = MRTS<sub>C</sub>'],['GRT = 1','MRT = 1']],c:0,
    e:['GRTS<sub>F</sub> = GRTS<sub>C</sub> sorgt nur dafür, dass auf der Grenze produziert wird. Welches Güterbündel auf der Grenze output-effizient ist, bestimmen die Präferenzen: GRS = GRT.','MRTS<sub>F</sub> = MRTS<sub>C</sub> only ensures production on the frontier. Which bundle on the frontier is output-efficient depends on preferences: MRS = MRT.']},
-  {q:['In einem Punkt der Grenze gilt GRT = 1/2, für den Haushalt aber GRS = 1. Was folgt daraus?','At a point on the frontier, MRT = 1/2 but the household’s MRS = 1. What follows?'],
+  {q:['Angenommen, an einem inneren Punkt der Grenze gilt GRT = 1/2, für den Haushalt aber GRS = 1. Was folgt daraus?','Suppose MRT = 1/2 but the household’s MRS = 1 at an interior point on the frontier. What follows?'],
    o:[['Es werden zu wenig Nahrungsmittel hergestellt.','Too little food is produced.'],['Es werden zu viele Nahrungsmittel hergestellt.','Too much food is produced.'],['Das Güterbündel ist output-effizient.','The bundle is output-efficient.']],c:0,
    e:['Der Haushalt würde für eine Einheit Nahrungsmittel eine Einheit Bekleidung aufgeben, die Herstellung kostet aber nur eine halbe Einheit Bekleidung. Mehr Nahrungsmittel und weniger Bekleidung stellen ihn besser, bis GRS und GRT übereinstimmen.','The household would give up one unit of clothing for one unit of food, but producing it costs only half a unit of clothing. More food and less clothing make it better off until MRS and MRT are equal.']}]},
 5:{t:['Freihandel','Free trade'],opt:1,
  h:['Optionale Anwendung – Freihandel: Warum können Produktions- und Konsumpunkt auseinanderfallen?','Optional application – free trade: why can the production and consumption points differ?'],
  q:['Warum können Produktions- und Konsumpunkt auseinanderfallen?','Why can the production and consumption points differ?'],
  lq:['Das Weltmarktpreisverhältnis verändern. Welches Güterbündel wird produziert, und welches wird konsumiert?','Change the world price ratio. Which bundle is produced and which is consumed?'],
- body:[`<p>Ein kleines Land kann zum gegebenen Weltmarktpreisverhältnis handeln; es ist Preisnehmer, sein Handel verändert die Weltmarktpreise nicht. Die Unternehmen maximieren den Wert der Produktion; werden beide Güter hergestellt, gilt GRT = ${PRS}. Der Wert dieser Produktion ist das Einkommen des Landes. Die Budgetgerade verläuft deshalb durch das produzierte Güterbündel und hat die Steigung −${PRS}. Der Haushalt konsumiert auf dieser Geraden das Güterbündel, bei dem GRS = ${PRS} gilt.</p>
+ body:[`<p>Ein kleines Land kann zum gegebenen Weltmarktpreisverhältnis handeln; es ist Preisnehmer, sein Handel verändert die Weltmarktpreise nicht. Die Unternehmen maximieren ihre Gewinne; bei geräumten Faktormärkten hat das produzierte Güterbündel zu Weltmarktpreisen den höchstmöglichen Wert. Werden beide Güter hergestellt, gilt GRT = ${PRS}. Der Wert dieser Produktion ist das Einkommen des Landes. Die Budgetgerade verläuft deshalb durch das produzierte Güterbündel und hat die Steigung −${PRS}. Der Haushalt konsumiert auf dieser Geraden das Güterbündel, bei dem GRS = ${PRS} gilt.</p>
 <p>Ohne Handel (Autarkie) ergibt sich das Gleichgewicht aus Schritt 4; es ist zum Vergleich gestrichelt eingezeichnet. Weicht das Weltmarktpreisverhältnis vom Autarkiepreisverhältnis ab, fallen das produzierte und das konsumierte Güterbündel auseinander. Die Differenz zeigt das <b>Handelsdreieck</b>: Die waagerechte Seite ist die exportierte oder importierte Menge Nahrungsmittel, die senkrechte die Menge Bekleidung. Die dritte Seite liegt auf der Budgetgeraden; deshalb ist der Wert der Exporte gleich dem Wert der Importe.</p>
 <p>Liegt das Weltmarktpreisverhältnis über dem Autarkiepreisverhältnis, exportiert das Land Nahrungsmittel und importiert Bekleidung; liegt es darunter, ist es umgekehrt.</p>
 <p>Das Autarkiebündel liegt auf oder unter der neuen Budgetgeraden. Der repräsentative Haushalt ist mit Handel daher mindestens so gut gestellt wie ohne Handel. Die Produktionsmöglichkeitsgrenze selbst ändert sich nicht. Wie sich Gewinne und Verluste aus dem Handel auf verschiedene Haushalte verteilen, wird in diesem Modell nicht betrachtet.</p>`,
-`<p>A small country can trade at the given world price ratio; it is a price taker, and its trade does not change world prices. Firms maximise the value of production; if both goods are produced, MRT = ${PRS}. The value of this production is the country’s income, so the budget line passes through the produced bundle and has the slope −${PRS}. The household consumes the bundle on this line at which MRS = ${PRS}.</p>
+`<p>A small country can trade at the given world price ratio; it is a price taker, and its trade does not change world prices. Firms maximise profits; when input markets clear, the produced bundle has the highest possible value at world prices. If both goods are produced, MRT = ${PRS}. The value of this production is the country’s income, so the budget line passes through the produced bundle and has the slope −${PRS}. The household consumes the bundle on this line at which MRS = ${PRS}.</p>
 <p>Without trade (autarky), the equilibrium from step 4 results; it is drawn with dashed lines for comparison. If the world price ratio differs from the autarky price ratio, the produced and the consumed bundle differ. The <b>trade triangle</b> shows the difference: its horizontal side is the amount of food exported or imported, its vertical side the amount of clothing. The third side lies on the budget line, so the value of exports equals the value of imports.</p>
 <p>If the world price ratio is above the autarky price ratio, the country exports food and imports clothing; if it is below, the reverse holds.</p>
 <p>The autarky bundle lies on or below the new budget line. The representative household is therefore at least as well off with trade as without. The production possibility frontier itself does not change. How gains and losses from trade are distributed among different households is not considered in this model.</p>`],
  more:[],
  tasks:[
   {q:['Das Weltmarktpreisverhältnis unter das Autarkiepreisverhältnis senken. Welches Gut wird jetzt exportiert?','Lower the world price ratio below the autarky price ratio. Which good is exported now?'],
-   ok:()=>MK&&MK.Cs-MK.Cd>0.01*D.Cmax,fb:()=>tr('Bekleidung ist auf dem Weltmarkt nun relativ teurer als ohne Handel. Die Produktion verlagert sich zur Bekleidung; Bekleidung wird exportiert, Nahrungsmittel werden importiert.','Clothing is now relatively more expensive on the world market than without trade. Production shifts towards clothing; clothing is exported and food imported.')},
+   ok:()=>MK&&S.p<D.pA&&!isEqP(S.p)&&MK.Cs-MK.Cd>1e-6*D.Cmax,fb:()=>tr('Bekleidung ist auf dem Weltmarkt nun relativ teurer als ohne Handel. Die Produktion verlagert sich zur Bekleidung; Bekleidung wird exportiert, Nahrungsmittel werden importiert.','Clothing is now relatively more expensive on the world market than without trade. Production shifts towards clothing; clothing is exported and food imported.')},
   {q:['Das Weltmarktpreisverhältnis mit dem Regler auf das Autarkiepreisverhältnis aus Schritt 4 einstellen. Was geschieht mit dem Handelsdreieck?','Use the slider to set the world price ratio to the autarky price ratio from step 4. What happens to the trade triangle?'],
    ok:()=>MK&&isEqP(S.p),fb:()=>tr('Produziertes und konsumiertes Güterbündel stimmen überein; das Handelsdreieck verschwindet, und der Nutzen entspricht dem ohne Handel.','The produced and consumed bundles coincide; the trade triangle disappears, and utility equals that without trade.')}],
  quiz:[
-  {q:[`Das Weltmarktpreisverhältnis ${PRS} liegt über dem Autarkiepreisverhältnis. Was exportiert das Land?`,`The world price ratio ${PRS} exceeds the autarky price ratio. What does the country export?`],
+  {q:[`Angenommen, das Weltmarktpreisverhältnis ${PRS} liegt über dem Autarkiepreisverhältnis. Was exportiert das Land?`,`Suppose the world price ratio ${PRS} exceeds the autarky price ratio. What does the country export?`],
    o:[['Nahrungsmittel','Food'],['Bekleidung','Clothing'],['Nichts','Nothing']],c:0,
    e:['Nahrungsmittel sind auf dem Weltmarkt relativ teurer als im Inland ohne Handel. Die Produktion verlagert sich zu Nahrungsmitteln, der Konsum zu Bekleidung; Nahrungsmittel werden exportiert.','Food is relatively more expensive on the world market than at home without trade. Production shifts towards food, consumption towards clothing; food is exported.']},
   {q:['Warum stellt Freihandel den repräsentativen Haushalt nicht schlechter?','Why does free trade not make the representative household worse off?'],
@@ -537,8 +550,8 @@ $('tgs').innerHTML=TG.map(t=>`<label class="tg" id="w-${t.k}"><input type="check
 for(const t of TG)$('t-'+t.k).addEventListener('change',e=>{S[t.k]=e.target.checked?1:0;update()});
 for(const c of CT){
   const set=v=>{v=parseFloat(v);if(!isFinite(v)||v<c.min||v>c.max){sync();return}S[c.k]=v;
-    if(c.k==='aF'&&S.aF+S.bF>1)S.bF=+(1-S.aF).toFixed(4);if(c.k==='bF'&&S.aF+S.bF>1)S.aF=+(1-S.bF).toFixed(4);
-    if(c.k==='aC'&&S.aC+S.bC>1)S.bC=+(1-S.aC).toFixed(4);if(c.k==='bC'&&S.aC+S.bC>1)S.aC=+(1-S.bC).toFixed(4);
+    if(c.k==='aF'&&S.aF+S.bF>1)S.bF=1-S.aF;if(c.k==='bF'&&S.aF+S.bF>1)S.aF=1-S.bF;
+    if(c.k==='aC'&&S.aC+S.bC>1)S.bC=1-S.aC;if(c.k==='bC'&&S.aC+S.bC>1)S.aC=1-S.bC;
     if(c.k==='L'){S.lf=Math.min(S.lf,v)}if(c.k==='K'){S.kf=Math.min(S.kf,v)}
     paramChanged()};
   $('r-'+c.k).addEventListener('input',e=>set(e.target.value));
@@ -549,27 +562,30 @@ const snapP=(p,t=0.005)=>Math.abs(p/D.pA-1)<t?D.pA:p, snapW=(w,t=0.01)=>FM&&Math
 // Pfeiltasten auf einem Regler ändern den Wert in Schritten von 0,1 %; dann nur in einem halben Schritt einrasten, sonst ließe sich das Gleichgewicht nicht mehr verlassen
 let KBD=false;for(const id of ['r-p','r-wr']){$(id).addEventListener('keydown',()=>{KBD=true});$(id).addEventListener('pointerdown',()=>{KBD=false})}
 $('r-p').addEventListener('input',e=>{stopAnim();const v=Math.exp(+e.target.value);S.p=clampP(KBD?snapP(v,0.0005):snapP(+v.toPrecision(3)));update()});
-$('n-p').addEventListener('change',e=>{stopAnim();const v=parseFloat(e.target.value);if(v>0)S.p=clampP(snapP(v));update()});
+/* Eingetippte Werte rasten nur ein, wenn sie dem Zielwert bis auf die eingegebenen Nachkommastellen entsprechen */
+const typedMatch=(v,t,str)=>{if(!(t>0))return false;const d=(String(str).split(/[.,]/)[1]||'').length;return Math.abs(v/t-1)<1e-9||+t.toFixed(d)===v};
+$('n-p').addEventListener('change',e=>{stopAnim();const v=parseFloat(e.target.value);if(v>0)S.p=clampP(typedMatch(v,D.pA,e.target.value)?D.pA:v);update()});
 $('r-wr').addEventListener('input',e=>{const v=Math.exp(+e.target.value);S.wr=clampW(KBD?snapW(v,0.0005):snapW(+v.toPrecision(3)));update()});
-$('n-wr').addEventListener('change',e=>{const v=parseFloat(e.target.value);if(v>0)S.wr=clampW(snapW(v));update()});
+$('n-wr').addEventListener('change',e=>{const v=parseFloat(e.target.value);if(v>0)S.wr=clampW(FM&&typedMatch(v,FM.wrS,e.target.value)?FM.wrS:v);update()});
 $('setEq').addEventListener('click',()=>{stopAnim();if(S.st===2)S.wr=FM?FM.wrS:S.wr;else S.p=clampP(D.pA);update()});
 let timer=null;
 function stopAnim(){if(timer){cancelAnimationFrame(timer);timer=null}if($('anim'))$('anim').textContent=tr('Preisanpassung abspielen','Play price adjustment')}
 $('anim').addEventListener('click',()=>{
   if(timer){stopAnim();return}
   if(S.st!==4)return;
-  $('anim').textContent=tr('Anhalten','Pause');
-  let n=0;
+  $('anim').textContent=tr('Anhalten','Stop');
+  let n=0;const z0=market(S.p).zF,ok=()=>{if(n>0&&z0<0)ANIMOK=1}; // nur nach tatsächlichen Preisschritten ausgehend von einem Überschussangebot an Nahrungsmitteln
   const step=()=>{
-    if(isEqP(S.p)){S.p=D.pA;ANIMOK=1;update();stopAnim();return}
+    if(isEqP(S.p)){S.p=D.pA;ok();update();stopAnim();return}
     const mk=market(S.p),z=mk.zF/(mk.Fs+mk.Fd+1e-9),side=Math.sign(S.p-D.pA),old=S.p;
     // Schrittweite proportional zur Überschussnachfrage, aber mindestens 0,2 %, damit die Anpassung in endlich vielen Schritten ankommt
     const dl=Math.sign(z)*Math.min(0.06,Math.max(0.002,0.06*Math.abs(z)));
     S.p=clampP(Math.exp(Math.log(S.p)+dl));
     // Ende, sobald das Gleichgewichtspreisverhältnis erreicht oder überschritten ist (auch bei sprunghaftem Angebot)
-    if(Math.abs(S.p/D.pA-1)<0.005||Math.sign(S.p-D.pA)!==side){S.p=D.pA;ANIMOK=1;update();stopAnim();return}
+    n++;
+    if(Math.abs(S.p/D.pA-1)<0.005||Math.sign(S.p-D.pA)!==side){S.p=D.pA;ok();update();stopAnim();return}
     // Sicherheitsabbruch: Rand des Regelbereichs erreicht, keine Bewegung oder zu viele Schritte
-    if(z===0||S.p===old||++n>2000){update();stopAnim();return}
+    if(z===0||S.p===old||n>2000){update();stopAnim();return}
     update();timer=requestAnimationFrame(step)};
   timer=requestAnimationFrame(step)});
 $('resetStep').addEventListener('click',()=>applyStep(S.st,true));
@@ -578,11 +594,11 @@ const EXAMPLES={std:{...Object.fromEntries(PAR.map(k=>[k,DEF[k]]))},cau36:{L:50,
 const exampleOf=()=>Object.keys(EXAMPLES).find(e=>PAR.every(k=>Math.abs(S[k]-EXAMPLES[e][k])<1e-9))||'';
 $('preset').addEventListener('change',e=>{const ex=EXAMPLES[e.target.value];if(!ex)return;for(const k of PAR)S[k]=ex[k];DONE={};ANIMOK=0;VIS={};applyStep(S.st,true)});
 $('lang').addEventListener('click',()=>{LANG=LANG==='de'?'en':'de';stopAnim();render();update()});
-$('copy').addEventListener('click',()=>{const t=$('link');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(()=>{$('copy').textContent=tr('Kopiert','Copied');setTimeout(()=>$('copy').textContent=tr('Link kopieren','Copy link'),1500)}).catch(()=>document.execCommand&&document.execCommand('copy'))});
+$('copy').addEventListener('click',()=>{const t=$('link');t.select();const msg=m=>{$('copy').textContent=m;setTimeout(()=>$('copy').textContent=tr('Link kopieren','Copy link'),2000)};(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(()=>msg(tr('Kopiert','Copied')),()=>{let ok=false;try{ok=document.execCommand('copy')}catch(e){}msg(ok?tr('Kopiert','Copied'):tr('Link markieren und kopieren','Select and copy the link'))}).catch(()=>document.execCommand&&document.execCommand('copy'))});
 
-function setStart(){
-  D=model(S);const mk=isMkt()?market(S.p):null;
-  STEP0={F:mk?mk.Fs:D.Fq(S.lf,S.kf),C:mk?mk.Cs:D.Cq(S.L-S.lf,S.K-S.kf),lf:S.lf,th:S.th,p:S.p,wr:S.wr};
+function setStart(R=S){ // R: reguläre Ausgangslage des Schritts (Vergleichsmaßstab der Aufträge)
+  D=model(S);const mk=R.st>=4?market(R.p):null;
+  STEP0={F:mk?mk.Fs:D.Fq(R.lf,R.kf),C:mk?mk.Cs:D.Cq(R.L-R.lf,R.K-R.kf),lf:R.lf,th:R.th,p:R.p,wr:R.wr};
 }
 /* Ausgangslage eines Schritts; die Modellparameter bleiben erhalten */
 function applyStep(n,keep){
@@ -599,7 +615,7 @@ function renderSteps(){
 function renderStep(){
   renderSteps();const st=STEPS[S.st];
   // An den Grafiken: allgemeine Leitfrage des Schritts, darunter der erste Handgriff an der Grafik
-  const tryIt=`<b>${tr('Ausprobieren','Try it')}:</b> ${tr(...st.lq)}`;
+  const tryIt=`<b>${tr('Ausprobieren','Try it')}:</b> ${tr(...val(st.lq))}`;
   $('lq').innerHTML=`<span class="lqq"><b>${tr('Leitfrage','Guiding question')}:</b> ${tr(...(st.q||st.h))}</span><span class="lqa">${tryIt}</span>`;
   // Schmale Bildschirme: Die Leitfrage steht dort als Überschrift, der Handgriff direkt darunter
   $('stepBody').innerHTML=`<h2>${tr(...st.h)}</h2><p class="lq lqm">${tryIt}</p>${tr(...val(st.body))}`;
@@ -613,12 +629,13 @@ function renderStep(){
 }
 function tasks(){
   const st=STEPS[S.st];if(!STEP0)return;
-  if(S.st===3){const gap=Math.min(...D.pts.slice(1).map((r,i)=>r.lf-D.pts[i].lf)),tol=Math.min(0.03*S.L,0.4*gap);D.pts.forEach((r,i)=>{if(Math.abs(S.lf-r.lf)<tol)VIS[i]=1})} // besuchte Punkte B, C, D
+  if(S.st===3)D.pts.forEach((r,i)=>{if(Math.abs(S.lf-r.lf)<1e-9*S.L)VIS[i]=1}); // besuchte Punkte B, C, D (der Punkt rastet dort ein)
   $('tasks').innerHTML=st.tasks.map((t,i)=>{
     if(t.show&&!t.show())return ''; // Aufgaben zu Punkt D nur, wenn es D gibt
-    if(!DONE[i]&&t.ok())DONE[i]=1;
-    const d=!!DONE[i];
-    return `<li class="${d?'done':''}"><span class="ic" aria-hidden="true">${d?'✓':'○'}</span><span>${tr(...val(t.q))}${d?`<span class="fb">${t.ok()?t.fb():tr('Erledigt.','Done.')}</span>`:''}</span></li>`}).join('');
+    // Ein Auftrag gilt nur als erfüllt, solange sein Ziel aktuell erreicht ist. Aufträge, die aus mehreren Handgriffen bestehen
+    // (Punkte nacheinander aufsuchen, Preisanpassung abspielen, kaufen und verkaufen), merken sich die bereits erledigten Teile selbst.
+    const d=!!t.ok();
+    return `<li class="${d?'done':''}"><span class="ic" aria-hidden="true">${d?'✓':'○'}</span><span>${tr(...val(t.q))}${d?`<span class="fb">${t.fb()}</span>`:''}</span></li>`}).join('');
 }
 
 /* ---------- Zeichnen ---------- */
@@ -698,7 +715,7 @@ function drawBox(tgt,pre=''){
   if(S.pts)D.pts.forEach((r,i)=>{o+=`<circle cx="${px(r.lf)}" cy="${py(r.kf)}" r="4" fill="var(--cc)"/>`+T(px(r.lf)+8,py(r.kf)+16,LETTER[i],'start',`fill:var(--ink);font-weight:700;font-size:14px;${halo}`)});
   if(S.pts&&D.A)o+=`<circle cx="${px(D.A.lf)}" cy="${py(D.A.kf)}" r="4" fill="var(--ink)"/>`+T(px(D.A.lf)+9,py(D.A.kf)-15,'A','start',`fill:var(--ink);font-weight:700;font-size:14px;${halo}`);
   // kostenminimale Faktoreinsätze (Schritt 2)
-  if(fp&&!FM.ok){const dot=(q,col)=>`<circle cx="${px(q[0]).toFixed(1)}" cy="${py(q[1]).toFixed(1)}" r="6" fill="${col}" stroke="var(--box)" stroke-width="1.5"/>`;o+=dot(cF,'var(--a)')+dot(cC,'var(--b)')}
+  if(fp&&!FM.ok){const dot=(q,col)=>`<circle clip-path="url(#${pre}cb)" cx="${px(q[0]).toFixed(1)}" cy="${py(q[1]).toFixed(1)}" r="6" fill="${col}" stroke="var(--box)" stroke-width="1.5"/>`;o+=dot(cF,'var(--a)')+dot(cC,'var(--b)')}
   // verschiebbarer Punkt
   const X0=px(x0),Y0=py(y0),drag=st<=3;
   if(showPt)o+=drag?`<g id="${pre}pt" style="cursor:grab">${main?`<circle cx="${X0}" cy="${Y0}" r="22" fill="transparent"/>`:''}<circle cx="${X0}" cy="${Y0}" r="7.5" fill="var(--box)" stroke="var(--ink)" stroke-width="2.6"/></g>`
@@ -708,16 +725,16 @@ function drawBox(tgt,pre=''){
     const tx=right?X0+12:X0-12,an=right?'start':'end',yF=Y0>oy+bh-34?Y0-30:Y0<oy+30?Y0+19:Y0-10,yC=Y0>oy+bh-34?Y0-12:Y0<oy+30?Y0+37:Y0+19;
     o+=T(tx,yF,`F = ${fmt(F,0)}`,an,`fill:var(--a);font-weight:600;${halo}`)+T(tx,yC,`C = ${fmt(C,0)}`,an,`fill:var(--b);font-weight:600;${halo}`);
   }
-  if(fp){let yy=oy+(refs?32:20);o+=T(ox+8,yy,`w/r = ${fmt(S.wr,3)}`,'start',`fill:var(--ink);font-weight:600;${halo}`);
-    if(S.val&&!small){const ln=FM.ok?[tr('Faktormärkte geräumt','Input markets clear')]:[(FM.zL>0?tr('Überschussnachfrage Arbeit','Excess demand labour'):tr('Überschussangebot Arbeit','Excess supply labour'))+': '+fmt(Math.abs(FM.zL),1),(FM.zK>0?tr('Überschussnachfrage Kapital','Excess demand capital'):tr('Überschussangebot Kapital','Excess supply capital'))+': '+fmt(Math.abs(FM.zK),1)];
+  if(fp&&S.val){let yy=oy+(refs?32:20);o+=T(ox+8,yy,`w/r = ${fmt(S.wr,3)}`,'start',`fill:var(--ink);font-weight:600;${halo}`);
+    if(S.val&&!small){const ln=FM.ok?[tr('Faktormärkte geräumt','Input markets clear')]:[(FM.zL>0?tr('Überschussnachfrage Arbeit','Excess demand for labour'):tr('Überschussangebot Arbeit','Excess supply of labour'))+': '+fmt(Math.abs(FM.zL),1),(FM.zK>0?tr('Überschussnachfrage Kapital','Excess demand for capital'):tr('Überschussangebot Kapital','Excess supply of capital'))+': '+fmt(Math.abs(FM.zK),1)];
       for(const t of ln){yy+=18;o+=T(ox+8,yy,t,'start',`fill:var(--ink);font-weight:600;font-size:12.5px;${halo}`)}}}
   tgt.innerHTML=o;
   const L1=[];
   if(S.iso||refs)L1.push({k:'line',c:'var(--a)',t:tr('Isoquante Nahrungsmittel','Food isoquant')},{k:'line',c:'var(--b)',t:tr('Isoquante Bekleidung','Clothing isoquant')});
   if(S.cc)L1.push({k:'line',c:'var(--cc)',t:tr('Kontraktkurve','Contract curve')});
   if(S.st===1&&S.lens)L1.push({k:'area',t:D.A?tr('Mehr von beiden Gütern als in A','More of both goods than at A'):tr('Mehr von beiden Gütern als im Ausgangspunkt','More of both goods than at the starting point')});
-  if(fp&&!FM.ok)L1.push({k:'dot',c:'var(--a)',t:tr('Kostenminimaler Faktoreinsatz Nahrungsmittel','Cost-minimising inputs food')},{k:'dot',c:'var(--b)',t:tr('Kostenminimaler Faktoreinsatz Bekleidung','Cost-minimising inputs clothing')});
-  if(fp)L1.push({k:'dash',c:'var(--a)',t:tr('Faktoreinsatzstrahl Nahrungsmittel: K<sub>F</sub>/L<sub>F</sub> = (β/α)·w/r','Input ray food: K<sub>F</sub>/L<sub>F</sub> = (β/α)·w/r')},{k:'dash',c:'var(--b)',t:tr('Faktoreinsatzstrahl Bekleidung: K<sub>C</sub>/L<sub>C</sub> = (δ/γ)·w/r','Input ray clothing: K<sub>C</sub>/L<sub>C</sub> = (δ/γ)·w/r')});
+  if(fp&&!FM.ok)L1.push({k:'dot',c:'var(--a)',t:tr('Kostenminimaler Faktoreinsatz Nahrungsmittel','Cost-minimising inputs for food production')},{k:'dot',c:'var(--b)',t:tr('Kostenminimaler Faktoreinsatz Bekleidung','Cost-minimising inputs for clothing production')});
+  if(fp)L1.push({k:'dash',c:'var(--a)',t:tr('Faktoreinsatzstrahl Nahrungsmittel: K<sub>F</sub>/L<sub>F</sub> = (β/α)·w/r','Input ray for food production: K<sub>F</sub>/L<sub>F</sub> = (β/α)·w/r')},{k:'dash',c:'var(--b)',t:tr('Faktoreinsatzstrahl Bekleidung: K<sub>C</sub>/L<sub>C</sub> = (δ/γ)·w/r','Input ray for clothing production: K<sub>C</sub>/L<sub>C</sub> = (δ/γ)·w/r')});
   if(S.tan&&st===1)L1.push({k:'dash',c:'var(--ink)',t:tr('Tangenten an die Isoquanten (Steigung −GRTS)','Tangents to the isoquants (slope −MRTS)')});
   if(S.tan&&fp)L1.push({k:'dash',c:'var(--ink)',t:tr('Isokostengeraden (Steigung −w/r)','Isocost lines (slope −w/r)')});
   if(main)LEGB=L1;
@@ -755,7 +772,7 @@ function drawPpf(tgt,pre=''){
   const icPts=(U)=>{const pts=[];for(let i=1;i<=400;i++){const F=xm*1.5*(i/400)**1.6,C=(U/F**S.th)**(1/(1-S.th));if(C<ym*4)pts.push([F,C])}return pts};
   if(S.ppf)o+=`<path d="${Pth(fr)}" fill="none" stroke="var(--cc)" stroke-width="3"/>`;
   let lab=[];
-  if(st===3&&S.grt){o+=line(P.F,P.C,P.grt,'var(--ink)',1.8,'7 5');lab.push([`${tr('GRT','MRT')} = ${fmt(P.grt)}`,'var(--ink)'])}
+  if(st===3&&S.grt){o+=line(P.F,P.C,P.grt,'var(--ink)',1.8,'7 5');if(S.val)lab.push([`${tr('GRT','MRT')} = ${fmt(P.grt)}`,'var(--ink)'])}
   if(mkt){
     if(isTrade()&&S.aut)o+=`<path d="${Pth(icPts(D.UA))}" fill="none" stroke="var(--eq)" stroke-width="1.4" stroke-opacity=".6" stroke-dasharray="4 4"/>`+line(D.FA,D.CA,D.pA,'var(--mute)',1.4,'4 4');
     if(S.pl)o+=line(MK.Fs,MK.Cs,S.p,'var(--ink)',2,'');
@@ -768,7 +785,8 @@ function drawPpf(tgt,pre=''){
   if(S.pts&&S.ppf)D.pts.forEach((r,i)=>{o+=`<circle cx="${px(r.F)}" cy="${py(r.C)}" r="4" fill="var(--cc)"/>`+T(px(r.F)-8,py(r.C)-8,LETTER[i],'end',`fill:var(--ink);font-weight:700;font-size:14px;${halo}`)});
   if(S.pts&&D.A){const FA=D.A.F,CA=D.A.C;o+=`<circle cx="${px(FA)}" cy="${py(CA)}" r="4" fill="var(--ink)"/>`+T(px(FA)-8,py(CA)+5,'A','end',`fill:var(--ink);font-weight:700;font-size:14px;${halo}`)}
   if(!mkt){
-    if(showPt)o+=`<g id="${pre}qt" style="cursor:grab">${main?`<circle cx="${px(P.F)}" cy="${py(P.C)}" r="22" fill="transparent"/>`:''}<circle cx="${px(P.F)}" cy="${py(P.C)}" r="7.5" fill="var(--box)" stroke="var(--ink)" stroke-width="2.6"/></g>`;
+    if(showPt)o+=st===1?`<circle cx="${px(P.F)}" cy="${py(P.C)}" r="7.5" fill="var(--box)" stroke="var(--ink)" stroke-width="2.6"/>`
+      :`<g id="${pre}qt" style="cursor:grab">${main?`<circle cx="${px(P.F)}" cy="${py(P.C)}" r="22" fill="transparent"/>`:''}<circle cx="${px(P.F)}" cy="${py(P.C)}" r="7.5" fill="var(--box)" stroke="var(--ink)" stroke-width="2.6"/></g>`;
   }else{
     if(isTrade()&&S.aut)o+=`<circle cx="${px(D.FA)}" cy="${py(D.CA)}" r="6.5" fill="var(--box)" stroke="var(--eq)" stroke-width="2.2"/>`;
     o+=`<rect x="${px(MK.Fd)-6}" y="${py(MK.Cd)-6}" width="12" height="12" fill="var(--eq)"/>`;
@@ -780,7 +798,7 @@ function drawPpf(tgt,pre=''){
         const tC=(ex>0?tr('Import Bekleidung','Clothing imports'):tr('Export Bekleidung','Clothing exports'))+nv(Math.abs(MK.Cd-MK.Cs)),wC=tC.length*7.4,right=MK.Fd>MK.Fs?xC+wC<=ox+aw-4:xC-wC<ox+4;
         o+=T(right?px(MK.Fd)+9:px(MK.Fd)-9,yC,tC,right?'start':'end',`fill:var(--b);font-weight:600;${halo}`);
       }}
-    if(S.pl&&!small&&S.val)lab.push([`p<tspan dy="4" style="font-size:75%">F</tspan><tspan dy="-4">/p</tspan><tspan dy="4" style="font-size:75%">C</tspan><tspan dy="-4"> = ${fmt(S.p,3)}</tspan>`,'var(--ink)']);
+    if(S.pl&&!small&&S.val)lab.push([`p<tspan dy="4" style="font-size:75%">F</tspan><tspan dy="-4">/p</tspan><tspan dy="4" style="font-size:75%">C</tspan><tspan dy="-4"> = ${fP(S.p)}</tspan>`,'var(--ink)']);
   }
   if(!small)lab.forEach((l,i)=>{o+=T(ox+aw-8,oy+16+18*i,l[0],'end',`fill:${l[1]};font-weight:600;${halo}`)});
   tgt.innerHTML=o;
@@ -802,9 +820,14 @@ let drag=null;
 const hit=(t,id)=>{while(t&&t!==document){if(t.id===id)return true;t=t.parentNode}return false};
 function onDown(e,which){if(!hit(e.target,'pt')&&!hit(e.target,'qt'))return;drag=which;e.currentTarget.setPointerCapture(e.pointerId);e.preventDefault();stopAnim()}
 svgB.addEventListener('pointerdown',e=>onDown(e,'b'));svgP.addEventListener('pointerdown',e=>onDown(e,'p'));
+function snapPts(lf,tol,old){
+  if(S.st!==2&&S.st!==3)return lf;
+  for(const r of D.pts){if(Math.abs(lf-r.lf)<tol)return r.lf;if(old!==undefined&&(r.lf-old)*(r.lf-lf)<0)return r.lf}
+  return lf;
+}
 function setOnCurve(lf){
-  if(S.st===2){S.lf=Math.min(S.L*0.98,Math.max(S.L*0.02,lf));S.kf=D.kfc(S.lf)}
-  else if(S.st>=4)S.p=clampP(snapP(+D.grt(lf).toPrecision(3)));
+  if(S.st===2){const [b0,b1]=lfBounds(S,D);S.lf=Math.min(b1,Math.max(b0,lf));S.kf=D.kfc(S.lf)}
+  else if(S.st>=4){const g=D.grt(lf);S.p=!Number.isFinite(g)?D.pHi:g<=0?D.pLo:clampP(snapP(+g.toPrecision(3)))} // Endpunkte: GRT ∞ bzw. 0
   else{S.lf=lf;S.kf=D.kfc(lf)}
 }
 function onMove(e){
@@ -812,13 +835,13 @@ function onMove(e){
   if(drag==='b'&&GB){const r=svgB.getBoundingClientRect();let x=(e.clientX-r.left-GB.ox)/GB.sc,y=(GB.oy+GB.bh-(e.clientY-r.top))/GB.sc;
     x=Math.min(S.L,Math.max(0,x));y=Math.min(S.K,Math.max(0,y));
     if(S.st===1){const yc=D.kfc(x);if(Math.abs(y-yc)*GB.sc<10){S.lf=x;S.kf=yc}else{S.lf=Math.round(x*10)/10;S.kf=Math.round(y*10)/10}}
-    else setOnCurve(x);
+    else setOnCurve(snapPts(x,8/GB.sc));
     update()}
   if(drag==='p'&&GP){const r=svgP.getBoundingClientRect(),Fp=(e.clientX-r.left-GP.ox)/GP.aw*GP.xm,Cp=(GP.oy+GP.ah-(e.clientY-r.top))/GP.ah*GP.ym;
     let best=0,bd=Infinity;const d=lf=>{const [F,C]=D.out(lf);return ((F-Fp)/GP.xm)**2+((C-Cp)/GP.ym)**2};
     for(let i=0;i<=400;i++){const lf=S.L*i/400,v=d(lf);if(v<bd){bd=v;best=lf}}
     for(let h=S.L/400;h>S.L*1e-7;h/=4){for(const c of [best-h,best+h]){if(c>=0&&c<=S.L&&d(c)<bd){bd=d(c);best=c}}}
-    setOnCurve(best);update()}
+    setOnCurve(snapPts(best,0.012*S.L));update()}
 }
 /* Tastatur: Pfeiltasten verschieben den Punkt (Schritt 1 frei, Schritte 2 und 3 entlang der Kontraktkurve) bzw. ändern das Preisverhältnis (Schritte 4 und 5) */
 function keyMove(e,which){
@@ -826,12 +849,13 @@ function keyMove(e,which){
   e.preventDefault();stopAnim();const f=e.shiftKey?0.2:1,r=v=>Math.round(v*1e4)/1e4;
   // Richtung entlang der Kontraktkurve bzw. Grenze: +1 = mehr Faktoren im Nahrungsmittelsektor
   const d=which==='b'?(dir[0]||dir[1]):(dir[0]||-dir[1]);
-  if(S.st>=4){S.p=clampP(snapP(S.p*Math.exp(0.02*f*d),0.001));update();return}
-  if(S.st===1&&(which==='b'||!P.eff)){const u=Math.min(S.L,S.K)/60*f;
+  if(S.st>=4){const o=S.p;let np=clampP(S.p*Math.exp(0.02*f*d));if((o-D.pA)*(np-D.pA)<0)np=D.pA;S.p=np;update();return} // beim Überschreiten des Gleichgewichts einrasten
+  if(S.st===1&&which==='p')return; // in Schritt 1 zeigt das Güterdiagramm nur an
+  if(S.st===1&&which==='b'){const u=Math.min(S.L,S.K)/60*f;
     const dx=dir[0],dy=which==='b'?dir[1]:-dir[1]; // rechts: mehr Nahrungsmittel; oben im Güterdiagramm: mehr Bekleidung, also weniger Kapital im Nahrungsmittelsektor
     S.lf=r(Math.min(S.L,Math.max(0,S.lf+dx*u)));S.kf=r(Math.min(S.K,Math.max(0,S.kf+dy*u)));
     if(Math.abs(S.kf-D.kfc(S.lf))<u/2)S.kf=D.kfc(S.lf);update();return}
-  setOnCurve(r(Math.min(S.L,Math.max(0,S.lf+d*S.L/100*f))));update();
+  const o=S.lf;setOnCurve(snapPts(r(Math.min(S.L,Math.max(0,S.lf+d*S.L/100*f))),0,o));update();
 }
 for(const [g,w] of [[svgB,'b'],[svgP,'p']]){g.setAttribute('tabindex','0');g.setAttribute('aria-describedby','dragNote');g.addEventListener('keydown',e=>keyMove(e,w))}
 svgB.addEventListener('pointermove',onMove);svgP.addEventListener('pointermove',onMove);
@@ -851,6 +875,7 @@ function table(){
     body=`<tr><td>${G('F')}</td><td>${fmt(FM.F0,1)}</td><td>${fmt(FM.mF,3)}</td><td>${fmt(FM.LF)}</td><td>${fmt(FM.KF)}</td></tr><tr><td>${G('C')}</td><td>${fmt(FM.C0,1)}</td><td>${fmt(FM.mC,3)}</td><td>${fmt(FM.LC)}</td><td>${fmt(FM.KC)}</td></tr>`
       +`<tr class="sum"><td>${tr('Nachfrage insgesamt','Total demand')}</td><td></td><td></td><td>${fmt(FM.LF+FM.LC)}</td><td>${fmt(FM.KF+FM.KC)}</td></tr><tr><td>${tr('Vorhanden','Available')}</td><td></td><td>${fmt(S.K/S.L,3)}</td><td>${fmt(S.L)}</td><td>${fmt(S.K)}</td></tr><tr><td>${tr('Überschussnachfrage','Excess demand')}<br><span class="zn">${tr('negativ = Überschuss&shy;angebot','negative = excess supply')}</span></td><td></td><td></td><td>${zc(FM.zL)}</td><td>${zc(FM.zK)}</td></tr>`;
     kv=`<tr><td>${tr('Faktormärkte geräumt bei','Input markets clear at')} w/r</td><td>${fmt(FM.wrS,3)}</td></tr>`;
+    const outBox=FM.LF>S.L+1e-9||FM.KF>S.K+1e-9||FM.LC>S.L+1e-9||FM.KC>S.K+1e-9;
     const gb=tr(`${fmt(FM.F0,0)} Nahrungsmittel und ${fmt(FM.C0,0)} Bekleidung`,`${fmt(FM.F0,0)} food and ${fmt(FM.C0,0)} clothing`);
     if(FM.ok)s=tr(`Bei w/r = ${fmt(S.wr,3)} fragen die beiden Sektoren für ${gb} zusammen genau die vorhandene Arbeit und das vorhandene Kapital nach. Ihre kostenminimalen Faktoreinsätze fallen in einem Punkt der Kontraktkurve zusammen; es gilt GRTS<sub>F</sub> = w/r = GRTS<sub>C</sub>.`+(D.same?' Weil beide Sektoren Arbeit und Kapital im selben Verhältnis einsetzen, gilt dieses Faktorpreisverhältnis für jeden Punkt der Kontraktkurve (der Diagonalen).':' Für ein anderes Güterbündel auf der Kontraktkurve wäre es ein anderes Faktorpreisverhältnis.'),
       `At w/r = ${fmt(S.wr,3)} the two sectors together demand exactly the available labour and capital for ${gb}. Their cost-minimising inputs coincide at one point on the contract curve; MRTS<sub>F</sub> = w/r = MRTS<sub>C</sub>.`+(D.same?' Because both sectors use labour and capital in the same proportion, this factor price ratio applies to every point on the contract curve (the diagonal).':' A different bundle on the contract curve would require a different factor price ratio.'));
@@ -861,30 +886,30 @@ function table(){
   }else if(st<=3){
     head=`<tr><th>${tr('Sektor','Sector')}</th><th>${tr('Arbeit','Labour')}</th><th>${tr('Kapital','Capital')}</th><th>${tr('Menge','Output')}</th><th>${tr('GRTS','MRTS')}</th></tr>`;
     body=`<tr><td>${G('F')}</td><td>${fmt(P.lf)}</td><td>${fmt(P.kf)}</td><td>${fmt(P.F,1)}</td><td>${fmt(P.mF)}</td></tr><tr><td>${G('C')}</td><td>${fmt(S.L-P.lf)}</td><td>${fmt(S.K-P.kf)}</td><td>${fmt(P.C,1)}</td><td>${fmt(P.mC)}</td></tr><tr class="sum"><td>${tr('Vorhanden','Available')}</td><td>${fmt(S.L)}</td><td>${fmt(S.K)}</td><td></td><td></td></tr>`;
-    if(P.eff){kv=`<tr><td>${tr('Grenzrate der Transformation GRT','Marginal rate of transformation MRT')}</td><td>${fmt(P.grt,3)}</td></tr>`;
+    if(P.eff){kv=st>=3?`<tr><td>${tr('Grenzrate der Transformation GRT','Marginal rate of transformation MRT')}</td><td>${fmt(P.grt,3)}</td></tr>`:'';
       const edge=P.lf<=1e-9||P.lf>=S.L*(1-1e-9);
       s=edge?tr(`Alle Faktoren werden im ${P.lf<=1e-9?'Bekleidungssektor':'Nahrungsmittelsektor'} eingesetzt; es ${P.lf<=1e-9?'wird nur Bekleidung':'werden nur Nahrungsmittel'} hergestellt (Endpunkt der Produktionsmöglichkeitsgrenze).`,`All inputs are used in the ${P.lf<=1e-9?'clothing':'food'} sector; only ${P.lf<=1e-9?'clothing':'food'} is produced (end point of the production possibility frontier).`)
-      :tr(`Die Faktorallokation ist technisch effizient: Die Isoquanten tangieren sich${Number.isFinite(P.mF)?`, GRTS<sub>F</sub> = GRTS<sub>C</sub> = ${fmt(P.mF)}`:''}. Das Güterbündel liegt auf der Produktionsmöglichkeitsgrenze; dort ist GRT = ${fmt(P.grt,3)}.`,
-           `The input allocation is technically efficient: the isoquants are tangent${Number.isFinite(P.mF)?`, MRTS<sub>F</sub> = MRTS<sub>C</sub> = ${fmt(P.mF)}`:''}. The bundle lies on the production possibility frontier, where MRT = ${fmt(P.grt,3)}.`)}
+      :tr(`Die Faktorallokation ist technisch effizient: Die Isoquanten tangieren sich${Number.isFinite(P.mF)?`, GRTS<sub>F</sub> = GRTS<sub>C</sub> = ${fmt(P.mF)}`:''}. Das Güterbündel liegt auf der Produktionsmöglichkeitsgrenze${st>=3?`; dort ist GRT = ${fmt(P.grt,3)}`:''}.`,
+           `The input allocation is technically efficient: the isoquants are tangent${Number.isFinite(P.mF)?`, MRTS<sub>F</sub> = MRTS<sub>C</sub> = ${fmt(P.mF)}`:''}. The bundle lies on the production possibility frontier${st>=3?`, where MRT = ${fmt(P.grt,3)}`:''}.`)}
     else{
       kv=`<tr><td>${tr('Bei gleicher Menge Bekleidung möglich: Nahrungsmittel','Possible with the same clothing: food')}</td><td>${fmt(P.Fbest,1)}</td></tr><tr><td>${tr('Bei gleicher Menge Nahrungsmittel möglich: Bekleidung','Possible with the same food: clothing')}</td><td>${fmt(P.Cbest,1)}</td></tr>`;
-      const dir=Number.isFinite(P.mF)&&Number.isFinite(P.mC)?(P.mF>P.mC?tr(' Es gilt GRTS<sub>F</sub> &gt; GRTS<sub>C</sub>: Mehr Arbeit im Nahrungsmittelsektor und mehr Kapital im Bekleidungssektor erhöhen die Produktion beider Güter.',' MRTS<sub>F</sub> &gt; MRTS<sub>C</sub>: more labour in the food sector and more capital in the clothing sector raise the output of both goods.'):tr(' Es gilt GRTS<sub>F</sub> &lt; GRTS<sub>C</sub>: Mehr Kapital im Nahrungsmittelsektor und mehr Arbeit im Bekleidungssektor erhöhen die Produktion beider Güter.',' MRTS<sub>F</sub> &lt; MRTS<sub>C</sub>: more capital in the food sector and more labour in the clothing sector raise the output of both goods.')):'';
+      const dir=Number.isFinite(P.mF)&&Number.isFinite(P.mC)?(P.mF>P.mC?tr(' Es gilt GRTS<sub>F</sub> &gt; GRTS<sub>C</sub>: Wird eine kleine Menge Arbeit in den Nahrungsmittelsektor und Kapital in den Bekleidungssektor verlagert, steigen beide Produktionsmengen, wenn die Kapitalmenge je Arbeitseinheit zwischen den beiden GRTS liegt.',' MRTS<sub>F</sub> &gt; MRTS<sub>C</sub>: if a small amount of labour moves to the food sector and capital to the clothing sector, both outputs rise when the amount of capital per unit of labour lies between the two MRTS values.'):tr(' Es gilt GRTS<sub>F</sub> &lt; GRTS<sub>C</sub>: Wird eine kleine Menge Kapital in den Nahrungsmittelsektor und Arbeit in den Bekleidungssektor verlagert, steigen beide Produktionsmengen, wenn die Kapitalmenge je Arbeitseinheit zwischen den beiden GRTS liegt.',' MRTS<sub>F</sub> &lt; MRTS<sub>C</sub>: if a small amount of capital moves to the food sector and labour to the clothing sector, both outputs rise when the amount of capital per unit of labour lies between the two MRTS values.')):'';
       s=P.near?tr(`Die Faktorallokation liegt nahe an der Kontraktkurve: Die Grenzraten der technischen Substitution stimmen annähernd, aber nicht genau überein (GRTS<sub>F</sub> = ${fmt(P.mF,3)}, GRTS<sub>C</sub> = ${fmt(P.mC,3)}). Auf der Kontraktkurve rastet der Punkt ein.`,`The input allocation is close to the contract curve: the marginal rates of technical substitution are approximately but not exactly equal (MRTS<sub>F</sub> = ${fmt(P.mF,3)}, MRTS<sub>C</sub> = ${fmt(P.mC,3)}). On the contract curve the point snaps into place.`)
        :tr(`Die Faktorallokation ist nicht technisch effizient: Die Isoquanten schneiden sich, und das Güterbündel liegt unterhalb der Produktionsmöglichkeitsgrenze.${dir}`,`The input allocation is not technically efficient: the isoquants intersect, and the bundle lies below the production possibility frontier.${dir}`)}
   }else{
     const trd=isTrade(),pT=trd?tr('Weltmarktpreis','World price'):tr('Preis','Price');
     const zH=trd?`${tr('Nettoimport','Net imports')}<br><span class="zn">${tr('negativ = Export','negative = exports')}</span>`:`${tr('Überschuss&shy;nachfrage','Excess demand')} z<br><span class="zn">${tr('negativ = Überschuss&shy;angebot','negative = excess supply')}</span>`;
     head=`<tr><th></th><th>${pT}</th><th>${tr('Produktion','Production')}</th><th>${trd?tr('Konsum','Consumption'):tr('Nachfrage','Demand')}</th><th>${zH}</th></tr>`;
-    const zc=v=>Math.abs(v)<=1e-6*D.Fmax?'<span class="ok">0</span>':`<span class="${trd?'':'bad'}">${fmt(v,1)}</span>`;
-    body=`<tr><td>${G('F')}</td><td>${fmt(S.p,3)}</td><td>${fmt(MK.Fs,1)}</td><td>${fmt(MK.Fd,1)}</td><td>${zc(MK.zF)}</td></tr><tr><td>${G('C')}</td><td>1</td><td>${fmt(MK.Cs,1)}</td><td>${fmt(MK.Cd,1)}</td><td>${zc(MK.zC)}</td></tr>`;
-    const w=wrAt(MK.lf,MK.kf),grs=(S.th/(1-S.th))*(MK.Cd/MK.Fd),g=D.grt(MK.lf),corner=MK.lf<=1e-9||MK.lf>=S.L*(1-1e-9);
-    kv=`<tr><td>${tr('Faktoreinsatz im Nahrungsmittelsektor (Arbeit; Kapital)','Inputs in the food sector (labour, capital)')}</td><td>${fmt(MK.lf,1)}${tr('; ',', ')}${fmt(MK.kf,1)}</td></tr><tr><td>${tr('Faktorpreisverhältnis','Factor price ratio')} w/r</td><td>${fmt(w,3)}</td></tr><tr><td>${tr('GRT beim produzierten Güterbündel','MRT at the produced bundle')}</td><td>${fmt(g,3)}${corner?' '+tr('(Rand)','(corner)'):''}</td></tr><tr><td>${tr('GRS beim nachgefragten Güterbündel','MRS at the demanded bundle')}</td><td>${fmt(grs,3)}</td></tr><tr><td>${tr('Nutzen','Utility')} U</td><td>${fmt(MK.U,1)}</td></tr>`;
+    const zc=(v,M)=>Math.abs(v)<=1e-6*M?'<span class="ok">0</span>':`<span class="${trd?'':'bad'}">${fmt(v,1)}</span>`;
+    body=`<tr><td>${G('F')}</td><td>${fP(S.p)}</td><td>${fmt(MK.Fs,1)}</td><td>${fmt(MK.Fd,1)}</td><td>${zc(MK.zF,D.Fmax)}</td></tr><tr><td>${G('C')}</td><td>1</td><td>${fmt(MK.Cs,1)}</td><td>${fmt(MK.Cd,1)}</td><td>${zc(MK.zC,D.Cmax)}</td></tr>`;
+    const w=wrAt(MK.lf,MK.kf),grs=(S.th/(1-S.th))*(MK.Cd/MK.Fd),corner=!!MK.side,g=MK.side==='C'?D.g0:MK.side==='F'?D.g1:S.p;
+    kv=`<tr><td>${tr('Faktoreinsatz im Nahrungsmittelsektor (Arbeit; Kapital)','Inputs in the food sector (labour, capital)')}</td><td>${fmt(MK.lf,1)}${tr('; ',', ')}${fmt(MK.kf,1)}</td></tr><tr><td>${tr('Faktorpreisverhältnis','Factor price ratio')} w/r</td><td>${fmt(w,3)}</td></tr><tr><td>${tr('GRT beim produzierten Güterbündel','MRT at the produced bundle')}</td><td>${fmt(g,3)}${corner?' '+tr('(Rand)','(corner)'):''}</td></tr><tr><td>${tr('GRS beim nachgefragten Güterbündel','MRS at the demanded bundle')}</td><td>${fmt(grs,3)}</td></tr><tr><td>${tr('Nutzen des nachgefragten Bündels','Utility of the demanded bundle')} U</td><td>${fmt(MK.U,1)}</td></tr>`;
     if(trd&&Math.abs(MK.zF)>1e-6*D.Fmax){const exF=MK.zF<0,qF=Math.abs(MK.zF),qC=Math.abs(MK.zC);
       kv+=`<tr><td>${exF?tr('Export Nahrungsmittel','Food exports'):tr('Import Nahrungsmittel','Food imports')}</td><td>${fmt(qF,1)}</td></tr><tr><td>${exF?tr('Import Bekleidung','Clothing imports'):tr('Export Bekleidung','Clothing exports')}</td><td>${fmt(qC,1)}</td></tr><tr><td>${tr('Wert der Exporte = Wert der Importe (in Einheiten Bekleidung)','Value of exports = value of imports (in units of clothing)')}</td><td>${fmt(exF?S.p*qF:qC,1)} = ${fmt(exF?qC:S.p*qF,1)}</td></tr>`}
     if(trd)kv+=`<tr><td>${tr('Autarkie: Preisverhältnis','Autarky: price ratio')} ${PRS}</td><td>${fmt(D.pA,3)}</td></tr><tr><td>${tr('Autarkie: Nutzen','Autarky: utility')}</td><td>${fmt(D.UA,1)}</td></tr>`;
-    const ps=`${PRS} = ${fmt(S.p,3)}`;
+    const ps=`${PRS} = ${fP(S.p)}`;
     // Randlösung: nur ein Gut wird hergestellt; am Endpunkt der Grenze gilt dann eine Ungleichung statt GRT = p_F/p_C
-    const onlyC=MK.lf<=1e-9,rel=onlyC?'≥':'≤';
+    const onlyC=MK.side==='C',rel=onlyC?'≥':'≤';
     const cornerTxt=corner?tr(`${trd?'Das Land stellt':`Bei ${ps} stellen die Unternehmen`} nur ${onlyC?'Bekleidung':'Nahrungsmittel'} her (Randlösung). Am Endpunkt der Grenze gilt GRT ${rel} ${PRS} (GRT = ${fmt(g,3)}); eine Verlagerung zum anderen Gut würde den Wert der Produktion senken.`,`${trd?'The country produces':`At ${ps} firms produce`} only ${onlyC?'clothing':'food'} (corner solution). At the end point of the frontier, MRT ${rel} ${PRS} (MRT = ${fmt(g,3)}); shifting towards the other good would lower the value of production.`):'';
     if(!trd){
       if(isEqP(S.p))s=tr(`Bei ${ps} sind beide Märkte geräumt: Das ist das Wettbewerbsgleichgewicht. Produziertes und nachgefragtes Güterbündel stimmen überein, und es gilt GRS = ${PRS} = GRT = ${fmt(S.p,3)}.`,`At ${ps} both markets clear: this is the competitive equilibrium. The produced and the demanded bundle coincide, and MRS = ${PRS} = MRT = ${fmt(S.p,3)}.`)
@@ -892,16 +917,39 @@ function table(){
              `There is excess ${MK.zF>0?'demand':'supply'} of ${fmt(Math.abs(MK.zF),1)} for food and excess ${MK.zC>0?'demand':'supply'} of ${fmt(Math.abs(MK.zC),1)} for clothing. Equilibrium price ratio: ${PRS} = ${fmt(D.pA,3)}.`)+' '+tr(`Walras-Gesetz (z: Überschussnachfrage): p<sub>F</sub>·z<sub>F</sub> + p<sub>C</sub>·z<sub>C</sub> = ${fmt(S.p*MK.zF+MK.zC)}.`,`Walras’ law (z: excess demand): p<sub>F</sub>·z<sub>F</sub> + p<sub>C</sub>·z<sub>C</sub> = ${fmt(S.p*MK.zF+MK.zC)}.`);
     }else{
       const ex=MK.Fs-MK.Fd;
-      if(isEqP(S.p))s=tr(`Das Weltmarktpreisverhältnis entspricht dem Autarkiepreisverhältnis (${fmt(D.pA,3)}): Es wird nicht gehandelt.`,`The world price ratio equals the autarky price ratio (${fmt(D.pA,3)}): there is no trade.`);
+      if(isEqP(S.p))s=D.lin?tr(`Das Weltmarktpreisverhältnis entspricht dem Autarkiepreisverhältnis (${fmt(D.pA,3)}). Bei diesem Preisverhältnis ist jedes Bündel auf der Grenze wertmaximal; dargestellt ist die Lösung ohne Handel.`,`The world price ratio equals the autarky price ratio (${fmt(D.pA,3)}). At this price ratio every bundle on the frontier maximises the value of production; the no-trade outcome is shown.`)
+        :tr(`Das Weltmarktpreisverhältnis entspricht dem Autarkiepreisverhältnis (${fmt(D.pA,3)}): Es wird nicht gehandelt.`,`The world price ratio equals the autarky price ratio (${fmt(D.pA,3)}): there is no trade.`);
       else s=tr(`Beim Weltmarktpreisverhältnis ${ps} stellt das Land ${fmt(MK.Fs,1)} Nahrungsmittel und ${fmt(MK.Cs,1)} Bekleidung her und konsumiert ${fmt(MK.Fd,1)} bzw. ${fmt(MK.Cd,1)}. Es ${ex>0?`exportiert ${fmt(ex,1)} Nahrungsmittel und importiert ${fmt(MK.zC,1)} Bekleidung`:`importiert ${fmt(-ex,1)} Nahrungsmittel und exportiert ${fmt(-MK.zC,1)} Bekleidung`}; der Wert der Exporte entspricht dem Wert der Importe. Nutzen mit Handel: ${fmt(MK.U,1)}, ohne Handel: ${fmt(D.UA,1)} (Autarkiepreisverhältnis ${fmt(D.pA,3)}).`,
         `At the world price ratio ${ps} the country produces ${fmt(MK.Fs,1)} food and ${fmt(MK.Cs,1)} clothing and consumes ${fmt(MK.Fd,1)} and ${fmt(MK.Cd,1)}. It ${ex>0?`exports ${fmt(ex,1)} food and imports ${fmt(MK.zC,1)} clothing`:`imports ${fmt(-ex,1)} food and exports ${fmt(-MK.zC,1)} clothing`}; the value of exports equals the value of imports. Utility with trade: ${fmt(MK.U,1)}, without trade: ${fmt(D.UA,1)} (autarky price ratio ${fmt(D.pA,3)}).`)+(corner?' '+cornerTxt:'');
     }
   }
+  if(st===2&&FM&&(FM.LF>S.L+1e-9||FM.KF>S.K+1e-9||FM.LC>S.L+1e-9||FM.KC>S.K+1e-9))s+=' '+tr('Mindestens ein kostenminimaler Faktoreinsatz liegt außerhalb der Box.','At least one cost-minimising input combination lies outside the box.');
   if(D.lin&&st!==2)s+=' '+tr('Hinweis: Bei gleichen Faktorintensitäten und konstanten Skalenerträgen ist die Produktionsmöglichkeitsgrenze eine Gerade.','Note: with equal factor intensities and constant returns to scale the production possibility frontier is a straight line.')
     +(st>=4&&isEqP(S.p)?' '+tr(`Bei ${PRS} = GRT hat jeder Punkt der Grenze denselben Produktionswert. Eingezeichnet ist der Punkt, bei dem Produktion und Nachfrage übereinstimmen${st===5?'; Handel wäre ebenso möglich, ist aber nicht nötig':''}.`,`At ${PRS} = MRT every point on the frontier has the same value of production. Shown is the point at which production and demand coincide${st===5?'; trade would be possible as well but is not necessary':''}.`):'');
-  if(!S.val)s=tr('Die Zahlenwerte sind ausgeblendet.','Numbers are hidden.');
+  if(!S.val)s=qual();
   $('th').innerHTML=head;$('tb').innerHTML=body;$('kv').innerHTML=kv;$('status').innerHTML=s;
 }
+/* Kurze qualitative Rückmeldung (unter den Grafiken; bei ausgeblendeten Zahlen auch im Text) */
+function qual(){
+  const st=S.st;
+  if(st===2){if(!FM)return '';const out=FM.LF>S.L+1e-9||FM.KF>S.K+1e-9||FM.LC>S.L+1e-9||FM.KC>S.K+1e-9,o=out?' '+tr('Mindestens ein kostenminimaler Faktoreinsatz liegt außerhalb der Box.','At least one cost-minimising input combination lies outside the box.'):'';
+    return (FM.ok?tr('Die Faktormärkte sind geräumt: Die beiden Punkte in der Box fallen zusammen.','The input markets clear: the two points in the box coincide.')
+      :FM.zL>0?tr('Überschussnachfrage nach Arbeit, Überschussangebot an Kapital: w/r ist zu niedrig.','Excess demand for labour, excess supply of capital: w/r is too low.')
+      :tr('Überschussangebot an Arbeit, Überschussnachfrage nach Kapital: w/r ist zu hoch.','Excess supply of labour, excess demand for capital: w/r is too high.'))+o}
+  if(st<=3){let t=P.eff?tr('Die Faktorallokation ist technisch effizient: Die Isoquanten tangieren sich.','The input allocation is technically efficient: the isoquants are tangent.'):tr('Die Faktorallokation ist nicht technisch effizient: Die Isoquanten schneiden sich.','The input allocation is not technically efficient: the isoquants intersect.');
+    if(st===1){const R=REFA(),dF=P.F>R.F*(1+1e-6)?1:P.F<R.F*(1-1e-6)?-1:0,dC=P.C>R.C*(1+1e-6)?1:P.C<R.C*(1-1e-6)?-1:0,X=D.A?tr('in A','at A'):tr('im Ausgangspunkt','at the starting point');
+      if(dF||dC)t+=' '+(dF>0&&dC>0?tr(`Gegenüber A wird von beiden Gütern mehr hergestellt.`,`Compared with A, more of both goods is produced.`):dF>=0&&dC>=0?tr(`Von keinem Gut wird weniger hergestellt als ${X}.`,`No good is produced in smaller quantity than ${X}.`):dF<=0&&dC<=0?tr(`Von keinem Gut wird mehr hergestellt als ${X}.`,`No good is produced in larger quantity than ${X}.`):tr(`Von einem Gut wird mehr, vom anderen weniger hergestellt als ${X}.`,`More of one good and less of the other is produced than ${X}.`)).replace(/Gegenüber A/,D.A?'Gegenüber A':'Gegenüber dem Ausgangspunkt').replace(/Compared with A/,D.A?'Compared with A':'Compared with the starting point')}
+    if(st===3&&P.eff)t+=' '+tr('Das Güterbündel liegt auf der Produktionsmöglichkeitsgrenze.','The bundle lies on the production possibility frontier.');
+    return t}
+  if(!MK)return '';
+  if(st===4)return isEqP(S.p)?tr('Beide Märkte sind geräumt: Wettbewerbsgleichgewicht.','Both markets clear: competitive equilibrium.')
+    :MK.zF<0?tr(`Überschussangebot an Nahrungsmitteln, Überschussnachfrage nach Bekleidung: ${PRS} ist zu hoch.`,`Excess supply of food, excess demand for clothing: ${PRS} is too high.`)
+    :tr(`Überschussnachfrage nach Nahrungsmitteln, Überschussangebot an Bekleidung: ${PRS} ist zu niedrig.`,`Excess demand for food, excess supply of clothing: ${PRS} is too low.`);
+  return isEqP(S.p)?tr('Kein Handel: Das Weltmarktpreisverhältnis entspricht dem Autarkiepreisverhältnis.','No trade: the world price ratio equals the autarky price ratio.')
+    :MK.Fs>MK.Fd?tr('Das Land exportiert Nahrungsmittel und importiert Bekleidung.','The country exports food and imports clothing.'):tr('Das Land importiert Nahrungsmittel und exportiert Bekleidung.','The country imports food and exports clothing.');
+}
+function fitSticky(){const fc=document.querySelector('.figcard');if(!fc)return;fc.style.position='';if(fc.offsetHeight>innerHeight-16)fc.style.position='static'}
+addEventListener('resize',()=>fitSticky());
 function writeLink(){
   const q=new URLSearchParams();
   for(const k of NUM)if(S[k]!==DEF[k])q.set(k,String(+S[k])); // volle Genauigkeit, damit ein eingestelltes Gleichgewicht erhalten bleibt
@@ -922,12 +970,12 @@ function render(){
    ['sModel','Das Modell auf dieser Seite','The model on this page'],
    ['hLinks','Weiterführend','Further reading'],
    ['linksText','<p><a data-p="../edgeworthbox/" href="../edgeworthbox/">Allgemeines Gleichgewicht in einer reinen Tauschökonomie</a>: Tausch und Wettbewerbsgleichgewicht in der Edgeworth-Box, zwei Haushalte mit Anfangsausstattungen an zwei Gütern.</p><p><a data-p="../" href="../">Übersicht aller Lerntools</a></p>','<p><a data-p="../edgeworthbox/" href="../edgeworthbox/">General Equilibrium in a Pure Exchange Economy</a>: exchange and competitive equilibrium in the Edgeworth box, two households with initial endowments of two goods.</p><p><a data-p="../" href="../">Overview of all learning tools</a></p>'],
-   ['hSet','Bedienung','Controls'],
+   ['hSet','Einstellungen','Settings'],
    ['sPar','Parameter ändern (optional)','Change parameters (optional)'],
    ['parNote','Erklärtexte, Grafiken und Zahlenwerte passen sich den gewählten Parametern an.','Explanations, diagrams and numbers adjust to the chosen parameters.'],
-   ['lPreset','Beispiel','Example'],
+   ['lPreset','Beispiel laden','Load an example'],
    ['pF','Nahrungsmittel: F = λ<sub>F</sub>·L<sub>F</sub><sup>α</sup>·K<sub>F</sub><sup>β</sup>','Food: F = λ<sub>F</sub>·L<sub>F</sub><sup>α</sup>·K<sub>F</sub><sup>β</sup>'],['pC','Bekleidung: C = λ<sub>C</sub>·L<sub>C</sub><sup>γ</sup>·K<sub>C</sub><sup>δ</sup>','Clothing: C = λ<sub>C</sub>·L<sub>C</sub><sup>γ</sup>·K<sub>C</sub><sup>δ</sup>'],
-   ['techNote','Die Exponenten eines Sektors addieren sich höchstens zu 1 (keine steigenden Skalenerträge). Die Lage der Kontraktkurve hängt nur von α/β und γ/δ ab; bei α/β = γ/δ ist sie die Diagonale.','The exponents of each sector add up to at most 1 (no increasing returns). The position of the contract curve depends only on α/β and γ/δ; with α/β = γ/δ it is the diagonal.'],
+   ['techNote','Die Exponenten eines Sektors addieren sich höchstens zu 1 (keine steigenden Skalenerträge). Bei gegebenen Faktormengen hängt der Verlauf der Kontraktkurve nur von α/β und γ/δ ab; bei α/β = γ/δ ist sie die Diagonale.','The exponents of each sector add up to at most 1 (no increasing returns). For given input endowments, the shape of the contract curve depends only on α/β and γ/δ; with α/β = γ/δ it is the diagonal.'],
    ['pH','Haushalt: U = F<sup>θ</sup>·C<sup>1−θ</sup>','Household: U = F<sup>θ</sup>·C<sup>1−θ</sup>'],['hhNote','θ ist der Anteil des Einkommens, der für Nahrungsmittel ausgegeben wird.','θ is the share of income spent on food.'],
    ['pX','Faktormengen','Input endowments'],['sShow','Anzeigen','Display'],['hVal','Zahlenwerte','Numbers'],['sLeg','Legende','Legend'],
    ['copy','Link kopieren','Copy link'],['nLink','Der Link enthält alle aktuellen Einstellungen.','The link contains all current settings.'],
@@ -937,6 +985,7 @@ function render(){
   for(const t of TG)$('lt-'+t.k).textContent=tr(...t.l);
   for(const c of CT)$('l-'+c.k).innerHTML=c.l();
   $('l-wr').innerHTML=tr('Faktorpreisverhältnis w/r (Lohnsatz / Kapitalpreis)','Factor price ratio w/r (wage / rental rate)');
+  document.querySelector('.figcard').setAttribute('aria-label',tr('Diagramme','Diagrams'));
   $('box').setAttribute('aria-label',tr('Produktions-Edgeworth-Box','Production Edgeworth box'));$('ppf').setAttribute('aria-label',tr('Produktionsmöglichkeitsgrenze','Production possibility frontier'));
   $('preset').innerHTML=`<option value="">${tr('– eigene Parameter –','– custom parameters –')}</option><option value="std">${tr('Standardbeispiel','Standard example')}</option><optgroup label="${tr('CAU Kiel, Mikro II – Übungsblatt 3','Kiel University, Intermediate Micro II – problem set 3')}"><option value="cau36">${tr('Zahlenbeispiel zu Aufgabe 3.6: identische Sektoren','Numerical example for exercise 3.6: identical sectors')}</option></optgroup>`;$('preset').value=exampleOf();
   document.title=tr('Allgemeines Gleichgewicht mit Produktion','General Equilibrium with Production');
@@ -945,17 +994,20 @@ function render(){
 }
 function sync(){
   if($('preset').options.length)$('preset').value=exampleOf();
-  for(const c of CT){$('r-'+c.k).value=S[c.k];if(document.activeElement!==$('n-'+c.k))$('n-'+c.k).value=+(+S[c.k]).toFixed(c.st<1?2:0)}
+  for(const c of CT){$('r-'+c.k).value=S[c.k];if(document.activeElement!==$('n-'+c.k))$('n-'+c.k).value=+(+S[c.k]).toPrecision(7)}
   for(const t of TG){$('t-'+t.k).checked=!!S[t.k];$('w-'+t.k).hidden=!t.s.includes(S.st)}
+  {const ns=D.pts.map((_,i)=>LETTER[i]),all=(D.A?['A']:[]).concat(ns);
+   $('lt-pts').textContent=tr(`Punkte ${und(all)}`,`Points ${und(all)}`);$('lt-ref').textContent=tr(`Isoquanten durch ${und(ns)}`,`Isoquants through ${und(ns)}`);
+   $('lt-lens').textContent=D.A?tr('Bereich mit mehr von beiden Gütern als in A','Area with more of both goods than at A'):tr('Bereich mit mehr von beiden Gütern als im Ausgangspunkt','Area with more of both goods than at the starting point')}
   const st=S.st;
   $('wrBlk').hidden=st!==2;$('pBlk').hidden=st<4;$('anim').hidden=st!==4;
   $('setEq').hidden=!(st===2||st===4);
-  $('setEq').textContent=st===2?tr('Faktormärkte räumen','Clear input markets'):st===5?tr('Autarkiepreisverhältnis einstellen','Set autarky price ratio'):tr('Gleichgewicht einstellen','Set equilibrium');
+  $('setEq').textContent=st===2?tr('Faktormärkte räumen','Clear input markets'):st===5?tr('Autarkiepreisverhältnis einstellen','Set autarky price ratio'):tr('Gleichgewichtiges Preisverhältnis einstellen','Set equilibrium price ratio');
   $('dragNote').innerHTML=[,
     tr('Den Punkt in der Box frei ziehen; in der Nähe der Kontraktkurve rastet er ein.','The point can be dragged freely in the box; near the contract curve it snaps onto it.'),
     tr('Das Faktorpreisverhältnis w/r mit dem Regler verändern. Der offene Punkt auf der Kontraktkurve gibt das Güterbündel vor; er lässt sich entlang der Kontraktkurve ziehen.','Change the factor price ratio w/r with the slider. The open point on the contract curve sets the bundle of goods; it can be dragged along the contract curve.'),
-    tr('Den Punkt entlang der Kontraktkurve oder direkt auf der Grenze im rechten Diagramm ziehen.','The point can be dragged along the contract curve or directly along the frontier in the right-hand diagram.'),
-    tr(`Die Unternehmen maximieren den Wert der Produktion; im inneren Optimum gilt GRT = ${PRS}. Das produzierte Güterbündel lässt sich auch direkt auf der Grenze ziehen; das Preisverhältnis passt sich dann an.`,`Firms maximise the value of production; at an interior optimum MRT = ${PRS}. The produced bundle can also be dragged directly along the frontier; the price ratio then adjusts.`),
+    tr('Den Punkt entlang der Kontraktkurve oder direkt auf der Grenze im Güterdiagramm ziehen.','The point can be dragged along the contract curve or directly along the frontier in the goods diagram.'),
+    tr(`Bei gegebenen Preisen wird das Güterbündel mit dem höchsten Produktionswert hergestellt; im inneren Optimum gilt GRT = ${PRS}. Das produzierte Güterbündel lässt sich auch direkt auf der Grenze ziehen; das Preisverhältnis passt sich dann an.`,`At given prices, the bundle with the highest value of production is produced; at an interior optimum MRT = ${PRS}. The produced bundle can also be dragged directly along the frontier; the price ratio then adjusts.`),
     tr('Das Land ist klein: Das Weltmarktpreisverhältnis ist vorgegeben. Das produzierte Güterbündel lässt sich auch direkt auf der Grenze ziehen.','The country is small: the world price ratio is given. The produced bundle can also be dragged directly along the frontier.')][st]
     +' '+(st>=4?tr('Tastatur: eine Grafik mit der Tabulatortaste auswählen; die Pfeiltasten ändern das Preisverhältnis (mit Umschalttaste in kleinen Schritten).','Keyboard: select a diagram with the Tab key; the arrow keys change the price ratio (small steps with Shift).')
       :tr('Tastatur: eine Grafik mit der Tabulatortaste auswählen und den Punkt mit den Pfeiltasten verschieben (mit Umschalttaste in kleinen Schritten).','Keyboard: select a diagram with the Tab key and move the point with the arrow keys (small steps with Shift).'));
@@ -970,21 +1022,24 @@ function update(){
   if(S.st===2){FM=factorMarket(S.wr);S.lf=FM.lf;S.kf=FM.kf}
   else if(S.st===3){S.kf=D.kfc(S.lf)}
   else if(S.st>=4){MK=market(S.p);S.lf=MK.lf;S.kf=MK.kf}
-  P=point();sync();drawAll();table();tasks();writeLink();
+  P=point();sync();drawAll();table();tasks();writeLink();$('figSt').innerHTML=qual();fitSticky();
   const dv=!exampleOf();$('dev').hidden=!dv;if(dv)$('dev').innerHTML=tr(`Eigene Parameter: Texte, Grafiken und Zahlenwerte beziehen sich auf die gewählten Werte. Die Punkte ${ptNames()} sind die Tangentialpunkte auf der Kontraktkurve bei ${und(D.pts.map(r=>n0(r.F)))} Einheiten Nahrungsmittel.`,`Custom parameters: texts, diagrams and numbers refer to the chosen values. The points ${ptNames()} are the points of tangency on the contract curve at ${und(D.pts.map(r=>n0(r.F)))} units of food.`);
   modelInfo();
 }
 
 /* Modellbeschreibung mit den aktuellen Werten */
 function modelInfo(){
-  const f=v=>fmt(v,3),pts=D.pts.map((r,i)=>[LETTER[i],r]),A=D.A,eqI=pts.findIndex(([,r])=>Math.abs(r.lf-D.lfA)<1e-3*S.L);
+  const f=v=>fmt(v,7),pts=D.pts.map((r,i)=>[LETTER[i],r]),A=D.A,rel=(a,b)=>Math.abs(a/b-1),
+    eqX=pts.findIndex(([,r])=>rel(r.F,D.FA)<1e-6&&rel(r.C,D.CA)<1e-6),eqN=pts.findIndex(([,r])=>rel(r.F,D.FA)<1e-2&&rel(r.C,D.CA)<1e-2),eqI=eqX>=0?eqX:eqN;
   const sow=(l,w)=>l.length>1?l.slice(0,-1).join(', ')+w+l[l.length-1]:l.join(''),tg=tr(sow(pts.map(([l,r])=>`${n0(r.F)} und ${n0(r.C)} (Punkt ${l})`),' sowie '),sow(pts.map(([l,r])=>`${n0(r.F)} and ${n0(r.C)} (point ${l})`),', and '));
   const ex=exampleOf(),exT=ex==='std'?tr('Standardbeispiel','Standard example'):ex==='cau36'?tr('Zahlenbeispiel zu Aufgabe 3.6 (identische Sektoren)','Numerical example for exercise 3.6 (identical sectors)'):tr('Eigene Parameter','Custom parameters');
-  $('modelText').innerHTML=tr(`<p>Arbeit L̄ und Kapital K̄ sind fest vorgegeben und werden vollständig eingesetzt. Beide Sektoren produzieren mit Cobb-Douglas-Technologien: F = λ<sub>F</sub>·L<sub>F</sub><sup>α</sup>·K<sub>F</sub><sup>β</sup> und C = λ<sub>C</sub>·L<sub>C</sub><sup>γ</sup>·K<sub>C</sub><sup>δ</sup> mit α + β ≤ 1 und γ + δ ≤ 1 (keine steigenden Skalenerträge).</p><p>${exT}: L̄ = ${fmt(S.L)}, K̄ = ${fmt(S.K)}; Nahrungsmittel: α = ${f(S.aF)}, β = ${f(S.bF)}, λ<sub>F</sub> = ${fmt(S.AF,1)}; Bekleidung: γ = ${f(S.aC)}, δ = ${f(S.bC)}, λ<sub>C</sub> = ${fmt(S.AC,1)}; Haushalt: θ = ${f(S.th)}. Auf der Kontraktkurve tangieren sich die Isoquanten ${tg}.${A?` Punkt A ist der Schnittpunkt der Isoquanten ${n0(A.F)} (Nahrungsmittel) und ${n0(A.C)} (Bekleidung).`:''}</p><p>Der repräsentative Haushalt hat die Nutzenfunktion U = F<sup>θ</sup>·C<sup>1−θ</sup>; sein Einkommen entspricht dem Wert der Produktion. Das Gleichgewicht ohne Handel liegt bei ${PRS} = ${fmt(D.pA,3)}${eqI>=0?` in Punkt ${LETTER[eqI]}`:''}. Alle Märkte sind vollkommen kompetitiv; Bekleidung dient als Recheneinheit (p<sub>C</sub> = 1).</p>`,
-    `<p>Labour L̄ and capital K̄ are fixed and fully employed. Both sectors produce with Cobb–Douglas technologies: F = λ<sub>F</sub>·L<sub>F</sub><sup>α</sup>·K<sub>F</sub><sup>β</sup> and C = λ<sub>C</sub>·L<sub>C</sub><sup>γ</sup>·K<sub>C</sub><sup>δ</sup> with α + β ≤ 1 and γ + δ ≤ 1 (no increasing returns).</p><p>${exT}: L̄ = ${fmt(S.L)}, K̄ = ${fmt(S.K)}; food: α = ${f(S.aF)}, β = ${f(S.bF)}, λ<sub>F</sub> = ${fmt(S.AF,1)}; clothing: γ = ${f(S.aC)}, δ = ${f(S.bC)}, λ<sub>C</sub> = ${fmt(S.AC,1)}; household: θ = ${f(S.th)}. On the contract curve the isoquants ${tg} are tangent.${A?` Point A is the intersection of the isoquants ${n0(A.F)} (food) and ${n0(A.C)} (clothing).`:''}</p><p>The representative household has the utility function U = F<sup>θ</sup>·C<sup>1−θ</sup>; its income equals the value of production. The equilibrium without trade is at ${PRS} = ${fmt(D.pA,3)}${eqI>=0?` at point ${LETTER[eqI]}`:''}. All markets are perfectly competitive; clothing is the numéraire (p<sub>C</sub> = 1).</p>`);
+  $('modelText').innerHTML=tr(`<p>Arbeit L̄ und Kapital K̄ sind fest vorgegeben und werden vollständig eingesetzt. Beide Sektoren produzieren mit Cobb-Douglas-Technologien: F = λ<sub>F</sub>·L<sub>F</sub><sup>α</sup>·K<sub>F</sub><sup>β</sup> und C = λ<sub>C</sub>·L<sub>C</sub><sup>γ</sup>·K<sub>C</sub><sup>δ</sup> mit α + β ≤ 1 und γ + δ ≤ 1 (keine steigenden Skalenerträge).</p><p>${exT}: L̄ = ${fmt(S.L)}, K̄ = ${fmt(S.K)}; Nahrungsmittel: α = ${f(S.aF)}, β = ${f(S.bF)}, λ<sub>F</sub> = ${f(S.AF)}; Bekleidung: γ = ${f(S.aC)}, δ = ${f(S.bC)}, λ<sub>C</sub> = ${f(S.AC)}; Haushalt: θ = ${f(S.th)}. Auf der Kontraktkurve tangieren sich die Isoquanten ${tg}.${A?` Punkt A ist der Schnittpunkt der Isoquanten ${n0(A.F)} (Nahrungsmittel) und ${n0(A.C)} (Bekleidung).`:''}</p><p>Der repräsentative Haushalt hat die Nutzenfunktion U = F<sup>θ</sup>·C<sup>1−θ</sup>; sein Einkommen entspricht dem Wert der Produktion. Das Gleichgewicht ohne Handel liegt bei ${PRS} = ${fmt(D.pA,3)}${eqI>=0?(eqX>=0?` in Punkt ${LETTER[eqI]}`:` nahe Punkt ${LETTER[eqI]}`):''}. Alle Märkte sind vollkommen kompetitiv; Bekleidung dient als Recheneinheit (p<sub>C</sub> = 1).</p>`,
+    `<p>Labour L̄ and capital K̄ are fixed and fully employed. Both sectors produce with Cobb–Douglas technologies: F = λ<sub>F</sub>·L<sub>F</sub><sup>α</sup>·K<sub>F</sub><sup>β</sup> and C = λ<sub>C</sub>·L<sub>C</sub><sup>γ</sup>·K<sub>C</sub><sup>δ</sup> with α + β ≤ 1 and γ + δ ≤ 1 (no increasing returns).</p><p>${exT}: L̄ = ${fmt(S.L)}, K̄ = ${fmt(S.K)}; food: α = ${f(S.aF)}, β = ${f(S.bF)}, λ<sub>F</sub> = ${f(S.AF)}; clothing: γ = ${f(S.aC)}, δ = ${f(S.bC)}, λ<sub>C</sub> = ${f(S.AC)}; household: θ = ${f(S.th)}. On the contract curve the isoquants ${tg} are tangent.${A?` Point A is the intersection of the isoquants ${n0(A.F)} (food) and ${n0(A.C)} (clothing).`:''}</p><p>The representative household has the utility function U = F<sup>θ</sup>·C<sup>1−θ</sup>; its income equals the value of production. The equilibrium without trade is at ${PRS} = ${fmt(D.pA,3)}${eqI>=0?(eqX>=0?` at point ${LETTER[eqI]}`:` near point ${LETTER[eqI]}`):''}. All markets are perfectly competitive; clothing is the numéraire (p<sub>C</sub> = 1).</p>`);
 }
 /* ---------- Export ---------- */
 const LIGHT={bg:'#f5f6f7',panel:'#ffffff',ink:'#212121',mute:'#5f6368',line:'#dfe2e5',a:'#1d5fd0',b:'#c2410c',eq:'#c8105a',cc:'#7c3aed',lens:'rgba(29,95,208,.08)','lens-l':'rgba(29,95,208,.3)',box:'#fbfcfc',grid:'#e9ecee',imp:'#0f8a7e'};
+/* Tiefgestellte Zeichen im Export: der folgende Text wird wieder auf die Grundlinie gesetzt */
+function subT(t){const parts=t.split(/<sub>(.*?)<\/sub>/);let o=parts[0];for(let i=1;i<parts.length;i+=2){o+=`<tspan dy="4" style="font-size:75%">${parts[i]}</tspan>`;o+=parts[i+1]?`<tspan dy="-4">${parts[i+1]}</tspan>`:`<tspan dy="-4"> </tspan>`}return o}
 function buildExport(){
   const W1=660,W2=560,H=480,W=W1+W2+20;
   const mk=(w)=>{const t=document.createElementNS('http://www.w3.org/2000/svg','svg');t.setAttribute('width',w);t.setAttribute('height',H);t.style.cssText=`position:absolute;left:-9999px;top:0;width:${w}px;height:${H}px`;document.body.appendChild(t);return t};
@@ -999,7 +1054,7 @@ function buildExport(){
       if(it.k==='dot')s+=`<circle cx="${x+10}" cy="${cy}" r="5" fill="${it.c}"/>`;
       if(it.k==='sq')s+=`<rect x="${x+5}" y="${cy-5}" width="10" height="10" fill="${it.c}"/>`;
       if(it.k==='ring')s+=`<circle cx="${x+10}" cy="${cy}" r="6" fill="#fff" stroke="${it.c}" stroke-width="2.5"/>`;
-      s+=`<text x="${x+28}" y="${cy+4.5}">${it.t}</text>`;x+=ww}return [s,yy+24]};
+      s+=`<text x="${x+28}" y="${cy+4.5}">${subT(it.t)}</text>`;x+=ww}return [s,yy+24]};
     const [s1,y1]=block(LEGB,40,W1-40),[s2,y2]=block(LEGP,W1+40,W2-40);leg=s1+s2;y=Math.max(y1,y2)+6}
   const total=y+18,credit=tr('Grafik: Christian Sander, Allgemeines Gleichgewicht mit Produktion (christiansander.github.io/teaching/tools/production), CC BY 4.0','Graphic: Christian Sander, General Equilibrium with Production (christiansander.github.io/teaching/tools/production), CC BY 4.0');
   let out=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${total}" viewBox="0 0 ${W} ${total}"><style>text{font:13px 'Open Sans',Arial,sans-serif;fill:var(--mute)}.big{font-size:15px;font-weight:700}.ax{font-size:13.5px;font-weight:600}</style><rect width="${W}" height="${total}" fill="#ffffff"/><g>${i1}</g><g transform="translate(${W1+20},0)">${i2}</g>${leg}<text x="${W-12}" y="${total-8}" text-anchor="end" style="font-size:11px">${credit}</text></svg>`;
@@ -1017,9 +1072,10 @@ $('exPng').addEventListener('click',exPng);$('exPng2').addEventListener('click',
 /* ---------- Start ---------- */
 {
   let q=location.search;if(q.length<2&&location.hash.length>1)q=location.hash.slice(1);
-  const has=[...new URLSearchParams(q).keys()].some(k=>k!=='lang');
-  if(has){S=parseQ(q);setStart();render();update()}
-  else{S=null;applyStep(1);render();update()}
+  const Q=new URLSearchParams(q),KNOWN=new Set([...NUM,...FLAGS,'lfr','pt','a0','pr','wrr']),st0=['1','2','3','4','5'].includes(Q.get('st'))?+Q.get('st'):1;
+  const has=[...Q.keys()].some(k=>KNOWN.has(k)); // fremde Parameter (z. B. utm_source) und reine Schrittlinks laden die Ausgangslage des Schritts
+  if(has){S=parseQ(q);setStart(parseQ(STEPQ[S.st],S));render();update()}
+  else{S=null;applyStep(st0);render();update()}
   const ro=new ResizeObserver(drawAll);ro.observe(svgB);ro.observe(svgP);
   // Auf schmalen Bildschirmen bleibt die Grafik oben stehen: beim Ansteuern von Reglern und Aufgaben deren Höhe freihalten
   const fc=document.querySelector('.figcard'),pad=()=>{document.documentElement.style.scrollPaddingTop=getComputedStyle(fc).position==='sticky'&&innerWidth<=860?(fc.offsetHeight+8)+'px':''};

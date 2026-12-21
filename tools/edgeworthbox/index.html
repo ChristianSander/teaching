@@ -665,6 +665,7 @@ function plans(w){
   return p.length?p.join(tr(' und ',' and ')):tr('weder kaufen noch verkaufen','neither buy nor sell');
 }
 const gs=v=>fmt(v,3);
+const TRD=()=>[2,1,0.5].find(v=>S.xa>=v-1e-9&&S.ya+v<=S.Y+1e-9)||0; // Tauschmenge im ersten Auftrag
 const sig=v=>v!==0&&Math.abs(v)<0.005?(+v.toPrecision(2)).toString().replace('.',LANG==='en'?'.':','):fmt(v); // kleine Werte mit signifikanten Stellen
 const qty=(v,g)=>{const one=n2(v)===n2(1);return tr(`${n2(v)} ${one?'Einheit':'Einheiten'} von ${g}`,`${n2(v)} ${one?'unit':'units'} of ${g}`)};
 const STEPS={
@@ -681,8 +682,10 @@ const STEPS={
  more:()=>[[`Indifferenzkurven von ${nB()} in der Box`,`<p>Die Indifferenzkurven von ${nB()} werden zunächst in einem eigenen Diagramm gezeichnet, dessen Ursprung unten links liegt. Dreht man dieses Diagramm um 180 Grad und legt es so auf das Diagramm von ${nA()}, dass die Achsen die Box bilden, liegt der Ursprung von ${nB()} oben rechts. Mehr von einem Gut bedeutet für ${nB()} dann eine Bewegung nach links (${gX()}) oder nach unten (${gY()}).</p>`],
   [`Indifference curves of ${nB()} in the box`,`<p>The indifference curves of ${nB()} are first drawn in a separate diagram with its origin at the bottom left. Rotating this diagram by 180 degrees and placing it on the diagram of ${nA()} so that the axes form the box puts the origin of ${nB()} at the top right. For ${nB()}, more of a good then means a movement to the left (${gX()}) or downwards (${gY()}).</p>`]],
  tasks:[
-  {q:()=>[`T so verschieben, dass ${nA()} die gesamte Menge von ${gX()} besitzt.`,`Move T so that ${nA()} owns the entire quantity of ${gX()}.`],
-   ok:()=>S.tx>=S.X-1e-9,fb:()=>tr(`T liegt dann auf dem rechten Rand der Box: x<sub>A</sub> = x̄ = ${n2(S.X)} und x<sub>B</sub> = 0.`,`T then lies on the right edge of the box: x<sub>A</sub> = x̄ = ${n2(S.X)} and x<sub>B</sub> = 0.`)},
+  {q:()=>{const d=TRD(),u=n2(d);return [`T so verschieben, dass ${nA()} ${qty(d,gX())} abgibt und dafür ${qty(d,gY())} erhält. Wie ändern sich dabei die Mengen der anderen Person?`,`Move T so that ${nA()} gives up ${qty(d,gX())} and receives ${qty(d,gY())} in return. How do the quantities of the other individual change?`]},
+   show:()=>!!TRD(),na:NA,
+   ok:()=>{const d=TRD();return !!d&&Math.abs(S.tx-(S.xa-d))<1e-9&&Math.abs(S.ty-(S.ya+d))<1e-9},
+   fb:()=>{const d=TRD();return tr(`${nA()} besitzt dann ${bndl(S.xa-d,S.ya+d)} statt ${bndl(S.xa,S.ya)}, ${nB()} ${bndl(S.xb+d,S.yb-d)} statt ${bndl(S.xb,S.yb)}. Was ${nA()} abgibt, erhält ${nB()}, und umgekehrt: Die Mengen von ${nB()} ändern sich genau entgegengesetzt, und die Box bleibt gleich groß.`,`${nA()} then owns ${bndl(S.xa-d,S.ya+d)} instead of ${bndl(S.xa,S.ya)}, and ${nB()} owns ${bndl(S.xb+d,S.yb-d)} instead of ${bndl(S.xb,S.yb)}. What ${nA()} gives up, ${nB()} receives, and vice versa: the quantities of ${nB()} change in exactly the opposite way, and the box stays the same size.`)}},
   {q:()=>[`T so verschieben, dass ${nA()} besser, ${nB()} aber schlechter gestellt ist als bei ω.`,`Move T so that ${nA()} is better off but ${nB()} is worse off than at ω.`],
    show:()=>!!feas()['1,-1'],na:NA,
    ok:()=>{const c=cmpT();return c.A===1&&c.B===-1},fb:()=>tr(`T liegt auf der besseren Seite der Indifferenzkurve von ${nA()} durch ω, aber auf der schlechteren Seite der Indifferenzkurve von ${nB()} durch ω.`,`T lies on the better side of the indifference curve of ${nA()} through ω but on the worse side of the indifference curve of ${nB()} through ω.`)},
@@ -1181,6 +1184,7 @@ function moveT(x,y,tol,maxU,axis){
   const X=S.X,Y=S.Y,sc=G?G.sc:1,c=(v,M)=>Math.min(M,Math.max(0,v)),lim=Math.min(tol/sc,maxU||Infinity);
   if(axis!=='y')x=c(Math.round(x*100)/100,X);else x=c(x,X);if(axis!=='x')y=c(Math.round(y*100)/100,Y);else y=c(y,Y);
   const cand=[[S.xa,S.ya]],PA=PR('A'),PB=PR('B'),sw=P=>({t:P.t,a:P.b,b:P.a});
+  if(S.st===1&&TRD())cand.push([S.xa-TRD(),S.ya+TRD()]);
   if(S.ic0||S.lens){
     const UA0=uA(S.xa,S.ya),UB0=uB(X-S.xa,Y-S.ya);
     cand.push([x,ymin(PA,UA0,x)],[ymin(sw(PA),UA0,y),y],[x,Y-ymin(PB,UB0,X-x)],[X-ymin(sw(PB),UB0,Y-y),y]);

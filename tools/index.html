@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interaktive Lerntools</title>
+<style>
+/* Übersichtsseite der Lerntools (gleiches Erscheinungsbild wie die Tools) */
+:root{color-scheme:light dark;
+--bg:light-dark(#f5f6f7,#111416);--panel:light-dark(#ffffff,#1b1f22);--ink:light-dark(#212121,#e8eaeb);
+--mute:light-dark(#5f6368,#a3a9ae);--line:light-dark(#dfe2e5,#2e3439);--head:#232628;--acc:light-dark(#3d7684,#6fb3c4);--bar:#5aa5b8;
+--a:light-dark(#1d5fd0,#7aa7ff);--b:light-dark(#c2410c,#ff9a5c);--cc:light-dark(#7c3aed,#b794f6);--box:light-dark(#fbfcfc,#15191b);--grid:light-dark(#e9ecee,#252b2f)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Open Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+h1,h2,button{font-family:Roboto,"Open Sans",system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+header{position:relative;background:var(--head);color:#fff;padding:28px max(4vw,16px) 24px;text-align:center}
+@media(max-width:600px){header{padding-top:52px}}
+header h1{margin:0;font-size:clamp(26px,3.6vw,40px);font-weight:500;line-height:1.1}
+header h1::after{content:"";display:block;width:64px;height:5px;background:var(--bar);margin:12px auto 0}
+header p{margin:12px auto 0;max-width:66ch;color:#d5d8db;font-size:15px}
+button{font-size:15px;font-weight:500;min-height:42px;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--box);color:var(--ink);cursor:pointer}
+.lang{position:absolute;top:10px;right:max(2vw,10px);min-height:36px;padding:4px 12px;background:transparent;color:#fff;border-color:rgba(255,255,255,.45);font-size:14px}
+main{max-width:1080px;margin:0 auto;padding:24px max(4vw,16px) 0}
+.topic h2{font-size:22px;font-weight:500;margin:4px 0 8px}
+.topic>p{margin:0 0 16px;max-width:80ch}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px}
+.tool{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;color:inherit;text-decoration:none;transition:border-color .15s,box-shadow .15s}
+.tool:hover,.tool:focus-visible{border-color:var(--acc);box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.tool svg{display:block;width:100%;height:auto;background:var(--box);border-bottom:1px solid var(--line)}
+.tool div{padding:16px 18px 18px;display:flex;flex-direction:column;flex:1}
+.tool small{font-size:13px;font-weight:600;letter-spacing:.02em;color:var(--mute);margin:0 0 4px}
+.tool h3{font-family:Roboto,"Open Sans",system-ui,sans-serif;font-size:20px;font-weight:700;color:var(--acc);margin:0 0 8px;line-height:1.25}
+.tool p{margin:0 0 14px;flex:1}
+.tool span{font-weight:600;color:var(--acc)}
+footer{max-width:1080px;margin:0 auto;padding:28px max(4vw,16px) 32px;font-size:13px;color:var(--mute)}footer a{color:inherit}
+</style>
+</head>
+<body>
+<header>
+  <button id="lang" type="button" class="lang">English</button>
+  <h1 id="h1">Interaktive Lerntools</h1>
+  <p id="intro"></p>
+</header>
+<main>
+ <section class="topic" aria-labelledby="s1">
+  <h2 id="s1"></h2>
+  <p id="s1t"></p>
+  <div class="cards">
+  <a class="tool" id="t1" href="edgeworthbox/">
+    <svg viewBox="0 0 400 170" role="img" aria-hidden="true">
+      <rect x="110" y="20" width="180" height="126" fill="none" stroke="var(--ink)" stroke-width="1.5"/>
+      <path d="M110.0,146.0 L119.2,132.4 L128.3,120.4 L137.5,109.7 L146.6,100.0 L158.8,88.6 L168.0,80.9 L177.1,73.9 L186.3,67.5 L195.4,61.6 L204.6,56.1 L213.7,51.0 L222.9,46.3 L232.0,42.0 L241.2,37.9 L253.4,32.8 L262.5,29.3 L271.7,26.0 L280.8,22.9 L290.0,20.0" fill="none" stroke="var(--cc)" stroke-width="2.4"/>
+      <path d="M162.2,20.6 L167.0,27.8 L171.8,34.0 L176.2,39.0 L181.0,43.9 L185.9,48.2 L190.7,52.2 L195.5,55.7 L200.3,59.0 L204.7,61.7 L209.5,64.4 L214.3,66.9 L219.1,69.3 L223.9,71.5 L228.3,73.3 L233.1,75.2 L237.9,77.0 L242.7,78.7 L247.6,80.3 L251.9,81.6 L256.7,83.0 L261.6,84.4 L266.4,85.6 L271.2,86.9 L276.0,88.0 L280.4,89.0 L285.2,90.0 L290.0,91.0" fill="none" stroke="var(--a)" stroke-width="2"/>
+      <path d="M248.7,144.8 L243.5,124.3 L238.7,110.0 L233.4,97.7 L228.2,88.1 L222.9,80.2 L218.1,74.3 L212.8,68.8 L207.6,64.2 L202.3,60.3 L197.5,57.2 L192.3,54.3 L187.0,51.7 L181.8,49.4 L177.0,47.5 L171.7,45.7 L166.4,44.1 L161.2,42.6 L156.4,41.4 L151.1,40.2 L145.9,39.1 L140.6,38.1 L135.8,37.3 L130.6,36.4 L125.3,35.7 L120.1,34.9 L115.3,34.3 L110.0,33.7" fill="none" stroke="var(--b)" stroke-width="2"/>
+      <circle cx="200" cy="58.8" r="5" fill="var(--ink)"/>
+    </svg>
+    <div><small id="k1"></small><h3 id="n1"></h3><p id="d1"></p><span id="g1"></span></div>
+  </a>
+  <a class="tool" id="t2" href="production/">
+    <svg viewBox="0 0 400 170" role="img" aria-hidden="true">
+      <rect x="40" y="40" width="150" height="90" fill="none" stroke="var(--ink)" stroke-width="1.5"/>
+      <path d="M40.0,130.0 L47.6,127.5 L55.3,124.9 L62.9,122.2 L70.5,119.3 L80.7,115.2 L88.3,111.9 L95.9,108.5 L103.6,104.8 L111.2,100.9 L118.8,96.8 L126.4,92.4 L134.1,87.7 L141.7,82.6 L149.3,77.2 L159.5,69.3 L167.1,62.9 L174.7,55.9 L182.4,48.3 L190.0,40.0" fill="none" stroke="var(--cc)" stroke-width="2.4"/>
+      <path d="M78.9,40.1 L82.9,51.5 L87.0,60.6 L91.1,68.0 L95.4,74.4 L99.5,79.5 L103.6,83.8 L107.7,87.6 L111.8,90.8 L115.8,93.6 L119.9,96.1 L124.2,98.4 L128.3,100.4 L132.4,102.1 L136.5,103.7 L140.6,105.2 L144.7,106.5 L148.9,107.7 L153.0,108.8 L157.1,109.8 L161.2,110.7 L165.3,111.5 L169.4,112.3 L173.5,113.1 L177.7,113.8 L181.8,114.4 L185.9,115.0 L190.0,115.5" fill="none" stroke="var(--a)" stroke-width="2"/>
+      <path d="M153.7,129.8 L149.5,123.0 L145.4,117.5 L141.1,112.6 L136.8,108.3 L132.7,104.8 L128.5,101.6 L124.2,98.7 L120.1,96.2 L115.8,93.9 L111.6,91.8 L107.5,89.9 L103.2,88.2 L98.9,86.5 L94.8,85.1 L90.6,83.7 L86.3,82.4 L82.2,81.2 L77.9,80.1 L73.6,79.1 L69.6,78.1 L65.3,77.2 L61.0,76.3 L56.9,75.5 L52.6,74.7 L48.4,73.9 L44.3,73.3 L40.0,72.6" fill="none" stroke="var(--b)" stroke-width="2"/>
+      <circle cx="120" cy="96.1" r="5" fill="var(--ink)"/>
+      <path d="M230 130 V 28 M230 130 H 378" fill="none" stroke="var(--ink)" stroke-width="1.5"/>
+      <path d="M230.0,40.1 L245.6,41.6 L251.3,42.6 L258.4,44.2 L264.5,45.9 L270.1,47.5 L273.5,48.7 L278.5,50.5 L283.3,52.3 L287.8,54.3 L290.8,55.6 L295.1,57.7 L299.3,59.8 L302.1,61.3 L306.1,63.6 L310.2,66.1 L314.2,68.6 L316.8,70.4 L320.7,73.2 L324.6,76.2 L327.2,78.3 L331.1,81.7 L335.0,85.3 L338.9,89.3 L341.5,92.2 L345.5,96.9 L349.4,102.4 L353.4,109.0 L356.1,114.4 L360.2,130.0" fill="none" stroke="var(--cc)" stroke-width="2.4"/>
+      <circle cx="311.7" cy="67" r="5" fill="var(--ink)"/>
+    </svg>
+    <div><small id="k2"></small><h3 id="n2"></h3><p id="d2"></p><span id="g2"></span></div>
+  </a>
+  </div>
+ </section>
+</main>
+<footer id="foot"></footer>
+<script>
+{
+let LANG=(()=>{const q=new URLSearchParams(location.search).get('lang');if(q==='en'||q==='de')return q;return /^de/i.test(navigator.language||'de')?'de':'en'})();
+const tr=(de,en)=>LANG==='en'?en:de,$=id=>document.getElementById(id);
+function render(){
+  document.documentElement.lang=LANG;
+  const T=[['lang','English','Deutsch'],['h1','Interaktive Lerntools','Interactive Learning Tools'],
+   ['intro','Interaktive Grafiken zur Mikroökonomik zum Ausprobieren, Nachvollziehen und Üben. Alle Tools laufen direkt im Browser und stehen auf Deutsch und Englisch zur Verfügung.','Interactive graphics on microeconomics for exploring, understanding and practising. All tools run directly in the browser and are available in German and English.'],
+   ['s1','Allgemeines Gleichgewicht','General equilibrium'],
+   ['s1t','Im allgemeinen Gleichgewicht werden die Wechselwirkungen zwischen Märkten berücksichtigt. Ändert sich ein Preis, wirkt das nicht nur auf Angebot und Nachfrage auf diesem einen Markt: Haushalte weichen auf andere Güter aus, Unternehmen passen ihre Produktion an, und die Einkommen ändern sich mit dem Wert dessen, was die Haushalte besitzen oder verkaufen. Dadurch verschieben sich Angebot und Nachfrage auch auf anderen Märkten. Ein allgemeines Gleichgewicht liegt erst vor, wenn alle Märkte zugleich geräumt sind.','General equilibrium takes into account how markets interact. When a price changes, this affects more than supply and demand in that one market: households switch to other goods, firms adjust their production, and incomes change with the value of what households own or sell. Supply and demand therefore shift in other markets too. A general equilibrium is reached only when all markets clear at the same time.'],
+   ['k1','Teil 1 · Tausch und Wettbewerbsgleichgewicht in der Edgeworth‑Box','Part 1 · Exchange and Competitive Equilibrium in the Edgeworth Box'],
+   ['n1','Allgemeines Gleichgewicht in einer reinen Tauschökonomie','General Equilibrium in a Pure Exchange Economy'],
+   ['d1','Zwei Haushalte können ihre Anfangsausstattungen untereinander tauschen. Welche Tauschgeschäfte stellen beide besser, worauf würden sie sich freiwillig einigen, und wann ist kein vorteilhafter Tausch mehr möglich? Maximiert jeder Haushalt für sich seinen Nutzen und betrachtet die Preise dabei als gegeben, stellt sich im Gleichgewicht ein Preisverhältnis ein, bei dem die Kauf- und Verkaufspläne der Haushalte zusammenpassen und die Märkte geräumt sind. Dabei bleibt kein vorteilhafter Tausch ungenutzt.','Two households can trade their initial endowments with each other. Which trades make both better off, what would they agree to voluntarily, and when are no more mutually beneficial trades possible? If each household maximises its own utility and takes prices as given, the equilibrium price ratio is the one at which the buying and selling plans of the households match and the markets clear. No beneficial trade is then left unexploited.'],
+   ['k2','Teil 2 · Erweiterung um Produktion und Freihandel','Part 2 · Extended to production and free trade'],
+   ['n2','Allgemeines Gleichgewicht mit Produktion','General Equilibrium with Production'],
+   ['d2','Nun sind die Gütermengen nicht mehr vorgegeben, sondern werden aus Arbeit und Kapital hergestellt. Damit stellen sich zwei neue Fragen: Wie werden die Produktionsfaktoren eingesetzt, und welche Güter werden in welchen Mengen produziert? Im Wettbewerbsgleichgewicht bringen Güter- und Faktorpreise Produktion und Nachfrage so in Einklang, dass effizient produziert wird und das Güterbündel den Präferenzen der Haushalte entspricht. Ein Ausblick auf Freihandel zeigt, warum Produktion und Konsum eines Landes dann auseinanderfallen können.','Now the quantities of goods are no longer given but are produced from labour and capital. This raises two new questions: how are the inputs used, and which goods are produced in what quantities? In competitive equilibrium, goods and input prices bring production and demand into line so that production is efficient and the bundle of goods matches the preferences of households. An outlook on free trade shows why the production and consumption of a country can then differ.'],
+   ['g1','Zum Lerntool →','Open the tool →'],['g2','Zum Lerntool →','Open the tool →'],
+   ['foot','Erstellt von Christian Sander mit Unterstützung von Claude (Anthropic).<br>Die mit den Lerntools erstellten Grafiken dürfen unter der Lizenz <a href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a> frei verwendet werden; die Quellenangabe steht auf der jeweiligen Seite.<br>Die Zahl der Aufrufe wird anonym und ohne Cookies mit <a href="https://www.goatcounter.com">GoatCounter</a> erfasst.',
+    'Created by Christian Sander with the help of Claude (Anthropic).<br>Graphics created with the learning tools may be used freely under the <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> licence; the required attribution is given on each tool’s page.<br>Page views are counted anonymously and without cookies using <a href="https://www.goatcounter.com">GoatCounter</a>.']];
+  for(const [id,de,en] of T)$(id).innerHTML=tr(de,en);
+  $('t1').href='edgeworthbox/?lang='+LANG;$('t2').href='production/?lang='+LANG;
+  document.title=tr('Interaktive Lerntools','Interactive Learning Tools');
+}
+$('lang').addEventListener('click',()=>{LANG=LANG==='de'?'en':'de';render()});
+render();
+}
+</script>
+<script data-goatcounter="https://csander.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>

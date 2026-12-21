@@ -593,7 +593,11 @@ $('resetStep').addEventListener('click',()=>applyStep(S.st,true));
 const EXAMPLES={std:{...Object.fromEntries(PAR.map(k=>[k,DEF[k]]))},cau36:{L:50,K:30,aF:0.32644,bF:0.32644,AF:50.558,aC:0.32644,bC:0.32644,AC:50.558,th:0.5}};
 const exampleOf=()=>Object.keys(EXAMPLES).find(e=>PAR.every(k=>Math.abs(S[k]-EXAMPLES[e][k])<1e-9))||'';
 $('preset').addEventListener('change',e=>{const ex=EXAMPLES[e.target.value];if(!ex)return;for(const k of PAR)S[k]=ex[k];DONE={};ANIMOK=0;VIS={};applyStep(S.st,true)});
-$('lang').addEventListener('click',()=>{LANG=LANG==='de'?'en':'de';stopAnim();render();update()});
+// Sprachwechsel in der Adresszeile festhalten, ohne neu zu laden; übrige Parameter bleiben erhalten
+function setLangParam(){try{const u=new URL(location.href),h=new URLSearchParams(u.hash.slice(1));
+  if(!u.search&&h.has('lang')){h.set('lang',LANG);u.hash=h.toString()}else u.searchParams.set('lang',LANG);
+  history.replaceState(history.state,'',u)}catch(e){}}
+$('lang').addEventListener('click',()=>{LANG=LANG==='de'?'en':'de';stopAnim();render();update();setLangParam()});
 $('copy').addEventListener('click',()=>{const t=$('link');t.select();const msg=m=>{$('copy').textContent=m;setTimeout(()=>$('copy').textContent=tr('Link kopieren','Copy link'),2000)};(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(()=>msg(tr('Kopiert','Copied')),()=>{let ok=false;try{ok=document.execCommand('copy')}catch(e){}msg(ok?tr('Kopiert','Copied'):tr('Link markieren und kopieren','Select and copy the link'))}).catch(()=>document.execCommand&&document.execCommand('copy'))});
 
 function setStart(R=S){ // R: reguläre Ausgangslage des Schritts (Vergleichsmaßstab der Aufträge)
@@ -1077,9 +1081,14 @@ $('exPng').addEventListener('click',exPng);$('exPng2').addEventListener('click',
   if(has){S=parseQ(q);setStart(parseQ(STEPQ[S.st],S));render();update()}
   else{S=null;applyStep(st0);render();update()}
   const ro=new ResizeObserver(drawAll);ro.observe(svgB);ro.observe(svgP);
-  // Auf schmalen Bildschirmen bleibt die Grafik oben stehen: beim Ansteuern von Reglern und Aufgaben deren Höhe freihalten
-  const fc=document.querySelector('.figcard'),pad=()=>{document.documentElement.style.scrollPaddingTop=getComputedStyle(fc).position==='sticky'&&innerWidth<=860?(fc.offsetHeight+8)+'px':''};
-  new ResizeObserver(pad).observe(fc);addEventListener('resize',pad);
+  // Die Grafik bleibt oben stehen: beim Ansteuern von Bedienelementen deren tatsächliche Höhe freihalten
+  const fc=document.querySelector('.figcard'),stuck=()=>getComputedStyle(fc).position==='sticky',
+    pad=()=>{document.documentElement.style.scrollPaddingTop=stuck()?(fc.offsetHeight+8)+'px':''};
+  new ResizeObserver(pad).observe(fc);addEventListener('resize',pad);pad();
+  // Absicherung: liegt ein fokussiertes Element dennoch hinter der Grafik, so weit scrollen, dass es vollständig sichtbar ist
+  document.addEventListener('focusin',e=>{const el=e.target;if(!stuck()||fc.contains(el)||!el.getBoundingClientRect||!el.matches(':focus-visible'))return;
+    requestAnimationFrame(()=>{const r=el.getBoundingClientRect(),c=fc.getBoundingClientRect();
+      if(r.top<c.bottom+4&&r.bottom>c.top&&r.left<c.right&&r.right>c.left)scrollBy({top:r.top-c.bottom-8,behavior:'instant'})})});
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{for(const k in TW)delete TW[k];drawAll()});
 }
 }

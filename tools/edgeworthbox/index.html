@@ -418,10 +418,10 @@ function adjustmentPointsAway(pe){
 
 /* ---------- Bedienelemente ---------- */
 const CT=[
- {k:'a',d:4,g:'prefA',l:()=>`α (${GN('gx')})`,min:0.01,max:10,st:0.05},
- {k:'ga',d:4,g:'prefA',l:()=>`β (${GN('gy')})`,min:0.01,max:10,st:0.05},
- {k:'b',d:4,g:'prefB',l:()=>`γ (${GN('gx')})`,min:0.01,max:10,st:0.05},
- {k:'gb',d:4,g:'prefB',l:()=>`δ (${GN('gy')})`,min:0.01,max:10,st:0.05},
+ {k:'a',d:4,g:'prefA',l:()=>`α (${GN('gx')})`,min:0.01,max:10,st:0.01,pref:1},
+ {k:'ga',d:4,g:'prefA',l:()=>`β (${GN('gy')})`,min:0.01,max:10,st:0.01,pref:1},
+ {k:'b',d:4,g:'prefB',l:()=>`γ (${GN('gx')})`,min:0.01,max:10,st:0.01,pref:1},
+ {k:'gb',d:4,g:'prefB',l:()=>`δ (${GN('gy')})`,min:0.01,max:10,st:0.01,pref:1},
  {k:'xa',e:1,g:'endA',l:()=>`${GN('gx')} (ω<sub>A</sub><sup>x</sup>)`,min:0,max:20,st:0.1},
  {k:'ya',e:1,g:'endA',l:()=>`${GN('gy')} (ω<sub>A</sub><sup>y</sup>)`,min:0,max:20,st:0.1},
  {k:'xb',e:1,g:'endB',l:()=>`${GN('gx')} (ω<sub>B</sub><sup>x</sup>)`,min:0,max:20,st:0.1},
@@ -548,7 +548,7 @@ function sync(){
   for(const c of CT){
     const r=$('r-'+c.k),n=$('n-'+c.k),mx=typeof c.max==='function'?c.max():c.max;
     const isPrice=c.k==='px'||c.k==='py';
-    r.min=isPrice?Math.min(c.min,S[c.k]):c.min;r.max=isPrice?Math.max(mx,S[c.k]):c.e?Math.max(mx,10*Math.ceil(S[c.k]/10)):mx;r.step=isPrice?'any':c.st;r.value=S[c.k];$('l-'+c.k).innerHTML=c.l();
+    r.min=isPrice?Math.min(c.min,S[c.k]):c.min;r.max=isPrice?Math.max(mx,S[c.k]):c.e?Math.max(mx,10*Math.ceil(S[c.k]/10)):mx;r.step=isPrice||c.pref?'any':c.st;r.value=S[c.k];$('l-'+c.k).innerHTML=c.l();
     n.min=isPrice?priceMin:c.min;n.max=isPrice?priceMax:c.e?EMAX:mx;if(isPrice)n.step='any';n.value=isPrice?+S[c.k].toPrecision(12):+S[c.k].toFixed(c.d||2);
   }
   for(const c of CT){const t=$('l-'+c.k).textContent;$('n-'+c.k).setAttribute('aria-label',t+' – '+tr('Wert','value'));$('r-'+c.k).setAttribute('aria-label',t)}
@@ -648,7 +648,7 @@ function feas(){
   if(E&&E.region)for(let i=0;i<=200;i++){const x=X*i/200,[l,h]=E.region(x);if(l<=h)for(const y of [l,(l+h)/2,h])test(x,y,1)}
   FEASC={k:key,v:R};return R;
 }
-const NA=()=>tr('Entfällt bei dieser Ausgangslage, weil es keine solche Allokation gibt.','Not applicable for this starting position, because no such allocation exists.');
+const NA=()=>tr('Für diese Ausgangslage wurde keine passende Allokation gefunden. Der Auftrag kann übersprungen werden.','No matching allocation was found for this initial endowment. This task can be skipped.');
 const NAEQ=()=>tr('Entfällt: Bei diesen Präferenzen und Ausstattungen gibt es kein einstellbares Gleichgewicht mit zwei positiven Preisen (Hinweise unter der Tabelle).','Not applicable: with these preferences and endowments there is no attainable equilibrium with two positive prices (see the notes below the table).');
 const eqOK=()=>{const t=nearestEq();return !noPositivePrice&&Number.isFinite(t)&&canSetRatio(t)};
 const effT=()=>EFFT===null?(EFFT=isEff(S.tx,S.ty)):EFFT;
@@ -1054,7 +1054,7 @@ function draw(t){
     }else if(eff.curve){
       const runs=[];let cur=[];for(const q of eff.curve){if(ir(q[0],q[1]))cur.push(q);else if(cur.length){runs.push(cur);cur=[]}}if(cur.length)runs.push(cur);
       if(!runs.length&&isEff(S.xa,S.ya))ccOut+=`<circle cx="${px(S.xa)}" cy="${py(S.ya)}" r="14" fill="none" stroke="var(--core)" stroke-width="4"/>`;
-      for(const r of runs)ccOut+=r.length>1?`<path d="${P(r)}" fill="none" stroke="var(--core)" stroke-width="7" stroke-linecap="round" opacity=".9"/>`:`<circle cx="${px(r[0][0])}" cy="${py(r[0][1])}" r="5" fill="var(--core)"/>`;
+      for(const r of runs)ccOut+=r.length>1?`<path d="${P(r)}" fill="none" stroke="var(--core)" stroke-width="7" stroke-linecap="round" opacity=".9"/>`:`<circle cx="${px(r[0][0])}" cy="${py(r[0][1])}" r="14" fill="none" stroke="var(--core)" stroke-width="4"/>`;
     }
     if(eff.region){
       // zusätzliche Stützstellen an den Knick- und Schnittpunkten, damit ein Kern aus einer Strecke oder einem Punkt nicht verloren geht

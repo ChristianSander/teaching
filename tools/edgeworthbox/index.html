@@ -238,7 +238,7 @@ const EMAX=100;
 function clampAll(S){
   const c=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
   for(const k of ['xa','ya','xb','yb'])S[k]=c(S[k],0,EMAX);if(S.xa+S.xb<0.1)S.xb=0.1-S.xa;if(S.ya+S.yb<0.1)S.yb=0.1-S.ya;S.X=S.xa+S.xb;S.Y=S.ya+S.yb;
-  for(const k of ['a','ga','b','gb'])S[k]=c(S[k],0.05,10);S.px=c(S.px,0.01,100);S.py=c(S.py,0.01,100);
+  for(const k of ['a','ga','b','gb'])S[k]=c(S[k],0.01,10);S.px=c(S.px,0.01,100);S.py=c(S.py,0.01,100);
   S.tx=c(Number.isFinite(S.tx)?S.tx:S.xa,0,S.X);S.ty=c(Number.isFinite(S.ty)?S.ty:S.ya,0,S.Y);return S;
 }
 const START=fromURL();let S={...START};
@@ -418,10 +418,10 @@ function adjustmentPointsAway(pe){
 
 /* ---------- Bedienelemente ---------- */
 const CT=[
- {k:'a',d:4,g:'prefA',l:()=>`α (${GN('gx')})`,min:0.05,max:10,st:0.05},
- {k:'ga',d:4,g:'prefA',l:()=>`β (${GN('gy')})`,min:0.05,max:10,st:0.05},
- {k:'b',d:4,g:'prefB',l:()=>`γ (${GN('gx')})`,min:0.05,max:10,st:0.05},
- {k:'gb',d:4,g:'prefB',l:()=>`δ (${GN('gy')})`,min:0.05,max:10,st:0.05},
+ {k:'a',d:4,g:'prefA',l:()=>`α (${GN('gx')})`,min:0.01,max:10,st:0.05},
+ {k:'ga',d:4,g:'prefA',l:()=>`β (${GN('gy')})`,min:0.01,max:10,st:0.05},
+ {k:'b',d:4,g:'prefB',l:()=>`γ (${GN('gx')})`,min:0.01,max:10,st:0.05},
+ {k:'gb',d:4,g:'prefB',l:()=>`δ (${GN('gy')})`,min:0.01,max:10,st:0.05},
  {k:'xa',e:1,g:'endA',l:()=>`${GN('gx')} (ω<sub>A</sub><sup>x</sup>)`,min:0,max:20,st:0.1},
  {k:'ya',e:1,g:'endA',l:()=>`${GN('gy')} (ω<sub>A</sub><sup>y</sup>)`,min:0,max:20,st:0.1},
  {k:'xb',e:1,g:'endB',l:()=>`${GN('gx')} (ω<sub>B</sub><sup>x</sup>)`,min:0,max:20,st:0.1},
@@ -812,8 +812,7 @@ const STEPS={
    e:['I<sub>A</sub> = p<sub>x</sub>·ω<sub>A</sub><sup>x</sup> + p<sub>y</sub>·ω<sub>A</sub><sup>y</sup>. Das Einkommen entspricht dem Marktwert der Anfangsausstattung und hängt daher von den Preisen ab. Ändert sich das Preisverhältnis, dreht sich die Budgetgerade um ω, statt sich zu verschieben.','I<sub>A</sub> = p<sub>x</sub>·ω<sub>A</sub><sup>x</sup> + p<sub>y</sub>·ω<sub>A</sub><sup>y</sup>. Income equals the market value of the initial endowment and therefore depends on prices. If the price ratio changes, the budget line rotates around ω instead of shifting.']}]},
 5:{t:['Wettbewerbs­gleichgewicht','Competitive equilibrium'],
  h:['Bei welchem Preisverhältnis passen die Kauf- und Verkaufspläne zusammen?','At which price ratio do the purchase and sales plans match?'],
- lq:()=>eqOK()?['Die Budgetgerade drehen oder die Preisanpassung abspielen, bis die gewünschten Bündel beider Personen auf denselben Punkt fallen.','Rotate the budget line or play the price adjustment until the desired bundles of both individuals coincide.']
-   :['Die Budgetgerade drehen oder die Preisanpassung abspielen und beobachten, wie sich Überschussnachfrage und Überschussangebot verändern. Hier gibt es kein einstellbares Gleichgewicht mit zwei positiven Preisen.','Rotate the budget line or play the price adjustment and observe how excess demand and excess supply change. Here there is no attainable equilibrium with two positive prices.'],
+ lq:['Die Budgetgerade drehen oder die Preisanpassung abspielen. Wie verändern sich die gewünschten Konsumbündel und die Überschussnachfrage?','Rotate the budget line or play the price adjustment. How do the desired consumption bundles and excess demand change?'],
  body:()=>{const x=gX();return [
 `<p>Die <b>Überschussnachfrage</b> nach einem Gut ist die insgesamt gewünschte Menge abzüglich der vorhandenen Menge: z<sub>x</sub> = x<sub>A</sub> + x<sub>B</sub> − x̄ und z<sub>y</sub> = y<sub>A</sub> + y<sub>B</sub> − ȳ. Ist z<sub>x</sub> positiv, möchten die Personen zusammen mehr von ${x} haben, als vorhanden ist; ist z<sub>x</sub> negativ, liegt ein Überschussangebot vor.</p>
 <p>Ein <b>Wettbewerbsgleichgewicht</b> besteht aus Preisen p<sub>x</sub> und p<sub>y</sub> zusammen mit einer Allokation, bei der jede Person bei diesen Preisen ihren Nutzen maximiert und beide Märkte geräumt sind: z<sub>x</sub> = 0 und z<sub>y</sub> = 0. In der Box fallen die gewünschten Bündel dann auf denselben Punkt.</p>
@@ -827,7 +826,7 @@ const STEPS={
 <div class="sumbox"><b>Equilibrium and efficiency</b><ul><li>The equilibrium allocation is Pareto efficient (<b>first fundamental theorem of welfare economics</b>): an allocation that makes one individual better off and no one worse off would, at the equilibrium prices, cost more in total than the available quantities of goods.</li><li>With smooth indifference curves and interior solutions this shows in the diagram: MRS<sub>A</sub> = p<sub>x</sub>/p<sub>y</sub> = MRS<sub>B</sub>. The indifference curves touch, and the equilibrium allocation lies on the contract curve.</li><li>Each individual could keep their initial endowment. In equilibrium no individual is therefore worse off than at ω: the equilibrium allocation lies in the core.</li></ul></div>`]},
  more:()=>{const out=[];
   if(S.tA==='cd'&&S.tB==='cd'){const sA=S.a/(S.a+S.ga),sB=S.b/(S.b+S.gb),num=sA*S.ya+sB*S.yb,den=(1-sA)*S.xa+(1-sB)*S.xb;
-   const dDe=den>0?`Hier ist s<sub>A</sub> = ${gs(sA)} und s<sub>B</sub> = ${gs(sB)}, also p<sub>x</sub>/p<sub>y</sub> = ${sig(num)}/${sig(den)} ≈ ${priceText(num/den)}.`:'',dEn=den>0?`Here s<sub>A</sub> = ${gs(sA)} and s<sub>B</sub> = ${gs(sB)}, so p<sub>x</sub>/p<sub>y</sub> = ${sig(num)}/${sig(den)} ≈ ${priceText(num/den)}.`:'';
+   const dDe=den>0?`Hier ist s<sub>A</sub> = ${gs(sA)} und s<sub>B</sub> = ${gs(sB)}, also p<sub>x</sub>/p<sub>y</sub> = ${priceText(num)}/${priceText(den)} ≈ ${priceText(num/den)}.`:'',dEn=den>0?`Here s<sub>A</sub> = ${gs(sA)} and s<sub>B</sub> = ${gs(sB)}, so p<sub>x</sub>/p<sub>y</sub> = ${priceText(num)}/${priceText(den)} ≈ ${priceText(num/den)}.`:'';
    out.push(['Herleitung: Gleichgewicht bei Cobb-Douglas-Präferenzen',`<p>Mit den Ausgabenanteilen s<sub>A</sub> = α/(α+β) und s<sub>B</sub> = γ/(γ+δ) lautet die Bedingung für den Markt für ${gX()}</p><span class="formula">s<sub>A</sub>·I<sub>A</sub>/p<sub>x</sub> + s<sub>B</sub>·I<sub>B</sub>/p<sub>x</sub> = x̄.</span><p>Wegen des Walras-Gesetzes ist dann auch der Markt für ${gY()} geräumt. Normiert man p<sub>y</sub> = 1 und setzt I<sub>A</sub> = p<sub>x</sub>·ω<sub>A</sub><sup>x</sup> + ω<sub>A</sub><sup>y</sup> und I<sub>B</sub> = p<sub>x</sub>·ω<sub>B</sub><sup>x</sup> + ω<sub>B</sub><sup>y</sup> ein, folgt</p><span class="formula">p<sub>x</sub>/p<sub>y</sub> = (s<sub>A</sub>ω<sub>A</sub><sup>y</sup> + s<sub>B</sub>ω<sub>B</sub><sup>y</sup>) / ((1 − s<sub>A</sub>)ω<sub>A</sub><sup>x</sup> + (1 − s<sub>B</sub>)ω<sub>B</sub><sup>x</sup>).</span><p>${dDe}</p>`],
     ['Derivation: equilibrium with Cobb-Douglas preferences',`<p>With the expenditure shares s<sub>A</sub> = α/(α+β) and s<sub>B</sub> = γ/(γ+δ), the condition for the market for ${gX()} is</p><span class="formula">s<sub>A</sub>·I<sub>A</sub>/p<sub>x</sub> + s<sub>B</sub>·I<sub>B</sub>/p<sub>x</sub> = x̄.</span><p>By Walras’ law the market for ${gY()} then clears as well. Normalising p<sub>y</sub> = 1 and substituting I<sub>A</sub> = p<sub>x</sub>·ω<sub>A</sub><sup>x</sup> + ω<sub>A</sub><sup>y</sup> and I<sub>B</sub> = p<sub>x</sub>·ω<sub>B</sub><sup>x</sup> + ω<sub>B</sub><sup>y</sup> gives</p><span class="formula">p<sub>x</sub>/p<sub>y</sub> = (s<sub>A</sub>ω<sub>A</sub><sup>y</sup> + s<sub>B</sub>ω<sub>B</sub><sup>y</sup>) / ((1 − s<sub>A</sub>)ω<sub>A</sub><sup>x</sup> + (1 − s<sub>B</sub>)ω<sub>B</sub><sup>x</sup>).</span><p>${dEn}</p>`]);}
   out.push(['Zweiter Hauptsatz der Wohlfahrtsökonomik','<p>Unter geeigneten Voraussetzungen, insbesondere bei konvexen Präferenzen, gilt auch eine Umkehrung des ersten Hauptsatzes: Eine Pareto-effiziente Allokation lässt sich als Wettbewerbsgleichgewicht erreichen, wenn die Anfangsausstattungen vorher geeignet umverteilt werden. Bei glatten Indifferenzkurven und einer inneren Allokation wird ω dazu auf die gemeinsame Tangente der beiden Indifferenzkurven in dieser Allokation verschoben; sie ist die Budgetgerade im neuen Gleichgewicht. Bei Cobb-Douglas-Präferenzen lässt sich das ausprobieren, indem ω in diesem Schritt verschoben und anschließend das gleichgewichtige Preisverhältnis eingestellt wird.</p>'],
@@ -839,7 +838,7 @@ const STEPS={
    ok:cleared,fb:()=>tr(`Bei p<sub>x</sub>/p<sub>y</sub> = ${priceText(pr())} fallen die gewünschten Bündel zusammen: Das ist das Wettbewerbsgleichgewicht.`,`At p<sub>x</sub>/p<sub>y</sub> = ${priceText(pr())} the desired bundles coincide: this is the competitive equilibrium.`)},
   {q:['Im Gleichgewicht die Kontraktkurve unter „Anzeigen“ einblenden.','In equilibrium, show the contract curve under “Display”.'],
    show:eqOK,na:NAEQ,
-   ok:()=>cleared()&&!!S.cc,fb:()=>{const d=demand(pr());return d.xA>1e-9&&d.yA>1e-9&&d.xB>1e-9&&d.yB>1e-9?tr('Die Gleichgewichtsallokation liegt auf der Kontraktkurve: Beide Indifferenzkurven berühren dort die Budgetgerade und damit einander.','The equilibrium allocation lies on the contract curve: both indifference curves touch the budget line there and hence each other.'):tr('Die Gleichgewichtsallokation gehört zu den Pareto-effizienten Allokationen, auch wenn sich die Indifferenzkurven bei diesen Präferenzen nicht berühren müssen.','The equilibrium allocation belongs to the Pareto-efficient allocations, even though with these preferences the indifference curves need not touch.')}},
+   ok:()=>cleared()&&!!S.cc,fb:()=>{const d=demand(pr());return S.tA==='cd'&&S.tB==='cd'&&d.xA>1e-9&&d.yA>1e-9&&d.xB>1e-9&&d.yB>1e-9?tr('Die Gleichgewichtsallokation liegt auf der Kontraktkurve: Beide Indifferenzkurven berühren dort die Budgetgerade und damit einander.','The equilibrium allocation lies on the contract curve: both indifference curves touch the budget line there and hence each other.'):tr('Die Gleichgewichtsallokation liegt auf der Kontraktkurve. Es gibt keine andere Allokation, die eine Person besser stellt, ohne die andere schlechter zu stellen.','The equilibrium allocation lies on the contract curve. There is no other allocation that makes one individual better off without making the other worse off.')}},
   {q:['Im Gleichgewicht zusätzlich den Kern einblenden.','In equilibrium, also show the core.'],
    show:eqOK,na:NAEQ,
    ok:()=>cleared()&&!!S.core,fb:()=>tr('Die Gleichgewichtsallokation liegt im Kern: Beide Personen sind mindestens so gut gestellt wie bei ω.','The equilibrium allocation lies in the core: both individuals are at least as well off as at ω.')}],
@@ -871,7 +870,7 @@ function applyStep(n,keep){
   if(n>0)for(const [k,v] of new URLSearchParams(STEPQ[n]))S[k]=+v;
   if(n===0&&old>=1&&old<=3){S.bl=1;S.opt=1;S.ic1=1}
   S.st=n;S.tx=S.xa;S.ty=S.ya;
-  if(n>=4){S.px=BASE.px;S.py=BASE.py}
+  if(n>=4){S.px=BASE.px;S.py=BASE.py;snapPrice(1e-6)}
   PREV=null;
   if(n!==old||!keep){DONE={};SEEN={}}
   renderStep();update();
@@ -1025,7 +1024,7 @@ function draw(t){
   if(S.lens){ // auch bei Ausstattung auf dem Rand (Nutzen 0) zeichnen
     const lo=[],hi=[];
     let thick=false;
-    const xl=[...Array(601).keys()].map(i=>X*i/600);xl.push(S.xa);xl.sort((a,b)=>a-b);
+    const xl=[...Array(601).keys()].map(i=>X*i/600);xl.push(S.xa);xl.sort((a,b)=>a-b);for(let i=xl.length-1;i>0;i--)if(xl[i]-xl[i-1]<1e-12*X)xl.splice(i,1);
     for(const x of xl){const yl=ymin(PA,UA0,x),yh=Y-ymin(PB,UB0,X-x);if(yl<=yh+1e-9*Y){lo.push([x,Math.max(0,yl)]);hi.push([x,Math.min(Y,Math.max(yl,yh))]);if(yh-yl>1e-9*Y)thick=true}}
     if(lo.length===1&&hi[0][1]-lo[0][1]>1e-9*Y)o+=`<path d="${P([lo[0],hi[0]])}" fill="none" stroke="var(--lens)" stroke-width="9" stroke-linecap="round"/>`;
     if(lo.length>1)o+=thick?`<path d="${P(lo.concat(hi.reverse()))}Z" fill="var(--lens)" stroke="var(--a)" stroke-opacity=".25"/>`
@@ -1039,7 +1038,7 @@ function draw(t){
   const N=600,xsN=[];for(let i=0;i<=N;i++)xsN.push(X*i/N);
   // Fläche zwischen zwei Rändern; entartet sie zu einer Strecke oder einem Punkt, wird diese gezeichnet
   const area=(f,fill,op,stroke,xl=xsN)=>{const lo=[],hi=[];for(const x of xl){const [l,h]=f(x);if(l<=h+1e-9){lo.push([x,l]);hi.push([x,Math.max(l,h)])}}
-    if(lo.length===1){const [x,l]=lo[0],h=hi[0][1];return h-l>1e-9*Y?`<path d="${P([[x,l],[x,h]])}" stroke="${fill}" stroke-width="5" stroke-linecap="round"/>`:`<circle cx="${px(x)}" cy="${py(l)}" r="5" fill="${fill}"/>`}
+    if(lo.length===1){const [x,l]=lo[0],h=hi[0][1];return h-l>1e-9*Y?`<path d="${P([[x,l],[x,h]])}" stroke="${fill}" stroke-width="5" stroke-linecap="round"/>`:`<circle cx="${px(x)}" cy="${py(l)}" r="14" fill="none" stroke="${fill}" stroke-width="4"/>`}
     return lo.length>1?`<path d="${P(lo.concat(hi.reverse()))}Z" fill="${fill}" fill-opacity="${op}"${stroke||' stroke="none"'}/>`:''};
   if(S.cc&&eff){
     if(eff.curve&&eff.curve.length>1)ccOut+=`<path d="${P(eff.curve)}" fill="none" stroke="var(--cc)" stroke-width="4" stroke-dasharray="8 5"/>`;
@@ -1111,7 +1110,7 @@ function draw(t){
       let t=`<line x1="${px(x1)}" y1="${py(y1)}" x2="${px(x2)}" y2="${py(y2)}" stroke="${col}" stroke-width="2.4"${buy?'':' stroke-dasharray="6 4"'} marker-end="url(#${mkr})"/>`;
       if(S.val)LAB.push({t:lab,col,h:y1===y2,x1:px(x1),y1:py(y1),x2:px(x2),y2:py(y2)});
       return t};
-    const L=(b,q)=>(b?tr('kauft ','buys '):tr('verkauft ','sells '))+Math.abs(q).toLocaleString(tr('de-DE','en-US'),{maximumFractionDigits:2});
+    const L=(b,q)=>(b?tr('kauft ','buys '):tr('verkauft ','sells '))+(Math.abs(q)<0.005?sig(Math.abs(q)):Math.abs(q).toLocaleString(tr('de-DE','en-US'),{maximumFractionDigits:2}));
     o+=seg(S.xa,S.ya,d.xA,S.ya,'var(--a)','ma',d.xA>S.xa,L(d.xA>S.xa,d.xA-S.xa),1);
     o+=seg(d.xA,S.ya,d.xA,d.yA,'var(--a)','ma',d.yA>S.ya,L(d.yA>S.ya,d.yA-S.ya),0);
     o+=seg(S.xa,S.ya,S.xa,Y-d.yB,'var(--b)','mb',d.yB>d.yb,L(d.yB>d.yb,d.yB-d.yb),0);
@@ -1353,7 +1352,7 @@ function fitSticky(){const fc=document.querySelector('.figcard');fc.style.positi
 addEventListener('resize',fitSticky);
 // Auf schmalen Bildschirmen bleibt die Grafik oben stehen: beim Ansteuern von Reglern deren Höhe freihalten
 {const fc=document.querySelector('.figcard'),pad=()=>{document.documentElement.style.scrollPaddingTop=getComputedStyle(fc).position==='sticky'&&innerWidth<=860?(fc.offsetHeight+8)+'px':''};new ResizeObserver(pad).observe(fc);addEventListener('resize',pad)}
-renderStep();snapPrice(1e-6);update();
+snapPrice(1e-6);BASE={px:S.px,py:S.py};renderStep();update();
 }
 </script>
 <script data-goatcounter="https://csander.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>

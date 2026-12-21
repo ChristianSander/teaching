@@ -238,7 +238,7 @@ const EMAX=100;
 function clampAll(S){
   const c=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
   for(const k of ['xa','ya','xb','yb'])S[k]=c(S[k],0,EMAX);if(S.xa+S.xb<0.1)S.xb=0.1-S.xa;if(S.ya+S.yb<0.1)S.yb=0.1-S.ya;S.X=S.xa+S.xb;S.Y=S.ya+S.yb;
-  for(const k of ['a','ga','b','gb'])S[k]=c(S[k],0.01,10);S.px=c(S.px,0.01,100);S.py=c(S.py,0.01,100);
+  for(const k of ['a','ga','b','gb'])S[k]=c(S[k],0.05,10);S.px=c(S.px,0.01,100);S.py=c(S.py,0.01,100);
   S.tx=c(Number.isFinite(S.tx)?S.tx:S.xa,0,S.X);S.ty=c(Number.isFinite(S.ty)?S.ty:S.ya,0,S.Y);return S;
 }
 const START=fromURL();let S={...START};
@@ -375,12 +375,22 @@ function eqList(){
   for(let i=0;i<=N;){
     if(!C[i]){i++;continue}
     let j=i;while(j<N&&C[j+1])j++;
-    const lo=i>0?edge(g(i),g(i-1)):g(i),hi=j<N?edge(g(j),g(j+1)):g(j);
-    if(j>i)EQI.push([lo,hi]);else add(lo);
+    if(j>i){EQI.push([i>0?edge(g(i),g(i-1)):g(i),j<N?edge(g(j),g(j+1)):g(j)])}
+    else{
+      // einzelner Treffer: exakten Wert verwenden (gefundenes Gleichgewicht, Knick oder Nullstelle der Überschussnachfrage)
+      const r=g(i),near=[pe,...kinks].filter(v=>Math.abs(Math.log(v/r))<0.03&&clearsAt(v));
+      if(near.length)add(near[0]);
+      else{let lo=i>0?g(i-1):r/1.03,hi=j<N?g(i+1):r*1.03;const zl=z(lo);if(zl!==0&&Math.sign(zl)!==Math.sign(z(hi))){for(let k=0;k<80;k++){const m=Math.sqrt(lo*hi);if(Math.sign(z(m))===Math.sign(zl))lo=m;else hi=m}const rt=Math.sqrt(lo*hi);add(clearsAt(rt)?rt:r)}else add(r)}
+    }
     i=j+1;
   }
+  // schmale Intervalle zwischen zwei Knicken, die das Suchraster verfehlt
+  const ks=[...new Set(kinks)].sort((a,b)=>a-b);
+  for(let k=0;k+1<ks.length;k++){const a=ks[k],b=ks[k+1];if(b>a*(1+1e-9)&&clearsAt(a)&&clearsAt(b)&&clearsAt(Math.sqrt(a*b))&&!EQI.some(([u,v])=>a>=u*(1-1e-9)&&b<=v*(1+1e-9)))EQI.push([a,b])}
   for(const k of kinks)if(clearsAt(k)&&!EQI.some(([a,b])=>k>=a*(1-1e-9)&&k<=b*(1+1e-9)))add(k);
   if(!L.length&&!EQI.length)add(pe);
+  // ein exakt gefundenes Gleichgewicht ersetzt numerisch fast gleiche Werte
+  for(let i=0;i<L.length;i++)if(Math.abs(L[i]/pe-1)<1e-6&&clearsAt(pe))L[i]=pe;
   // Werte im Inneren eines Intervalls sind keine eigenen Gleichgewichte
   for(let i=L.length-1;i>=0;i--)if(EQI.some(([a,b])=>L[i]>a*(1+1e-9)&&L[i]<b*(1-1e-9)))L.splice(i,1);
   for(const [a,b] of EQI){add(a);add(b)}
@@ -632,7 +642,8 @@ function feas(){
   const test=(x,y,effPt)=>{if(!(x>=0&&x<=X&&y>=0&&y<=Y))return;const a=c(uA(x,y),UA0),b=c(uB(X-x,Y-y),UB0);R[a+','+b]=1;if(effPt){if(a>=0&&b>=0)R.core=1;else R.effOut=1}};
   for(let i=0;i<=60;i++)for(let j=0;j<=60;j++)test(X*i/60,Y*j/60);
   for(let k=0;k<72;k++)for(const r of [0.002,0.01,0.03,0.08]){const t=2*Math.PI*k/72;test(S.xa+r*X*Math.cos(t),S.ya+r*Y*Math.sin(t))}
-  for(let i=0;i<=200;i++){const x=X*i/200;test(x,ymin(PA,UA0,x));test(x,Y-ymin(PB,UB0,X-x))}
+  const sw=P=>({t:P.t,a:P.b,b:P.a});
+  for(let i=0;i<=1000;i++){const x=X*i/1000,y=Y*i/1000;test(x,ymin(PA,UA0,x));test(x,Y-ymin(PB,UB0,X-x));test(ymin(sw(PA),UA0,y),y);test(X-ymin(sw(PB),UB0,Y-y),y)}
   if(E&&E.curve)for(let i=0;i<E.curve.length;i+=4)test(E.curve[i][0],E.curve[i][1],1);
   if(E&&E.region)for(let i=0;i<=200;i++){const x=X*i/200,[l,h]=E.region(x);if(l<=h)for(const y of [l,(l+h)/2,h])test(x,y,1)}
   FEASC={k:key,v:R};return R;
@@ -649,11 +660,12 @@ function canBuySell(){const lo=demand(priceMin/priceMax).xA-S.xa,hi=demand(price
 /* Kauf- und Verkaufspläne einer Person in Worten */
 function plans(w){
   const d=demand(pr()),nx=w==='A'?d.xA-S.xa:d.xB-d.xb,ny=w==='A'?d.yA-S.ya:d.yB-d.yb,eps=1e-6*Math.max(S.X,S.Y);
-  const one=(q,g)=>{if(Math.abs(q)<=eps)return '';const m=S.val?qty(Math.abs(q),g):g;return tr(`${m} ${q>0?'kaufen':'verkaufen'}`,`${q>0?'buy':'sell'} ${m}`)};
+  const one=(q,g)=>{if(Math.abs(q)<=eps)return '';const m=S.val?(Math.abs(q)<0.005?tr(`${sig(Math.abs(q))} Einheiten von ${g}`,`${sig(Math.abs(q))} units of ${g}`):qty(Math.abs(q),g)):g;return tr(`${m} ${q>0?'kaufen':'verkaufen'}`,`${q>0?'buy':'sell'} ${m}`)};
   const p=[one(nx,gX()),one(ny,gY())].filter(Boolean);
   return p.length?p.join(tr(' und ',' and ')):tr('weder kaufen noch verkaufen','neither buy nor sell');
 }
 const gs=v=>fmt(v,3);
+const sig=v=>v!==0&&Math.abs(v)<0.005?(+v.toPrecision(2)).toString().replace('.',LANG==='en'?'.':','):fmt(v); // kleine Werte mit signifikanten Stellen
 const qty=(v,g)=>{const one=n2(v)===n2(1);return tr(`${n2(v)} ${one?'Einheit':'Einheiten'} von ${g}`,`${n2(v)} ${one?'unit':'units'} of ${g}`)};
 const STEPS={
 1:{t:['Edgeworth-Box','Edgeworth box'],
@@ -725,7 +737,7 @@ const STEPS={
  quiz:[
   {q:['Bei T ist A besser gestellt als bei ω, B genauso gut. Ist T Pareto-besser als ω?','At T, A is better off than at ω and B is equally well off. Is T Pareto-superior to ω?'],
    o:[['Ja, denn niemand ist schlechter und A ist besser gestellt.','Yes, because no one is worse off and A is better off.'],['Nein, dafür müssten beide Personen besser gestellt sein.','No, for that both individuals would have to be better off.'],['Nein, denn T und ω sind Pareto-unvergleichbar.','No, because T and ω are not Pareto-comparable.']],c:0,
-   e:['Pareto-besser heißt: Niemand ist schlechter und mindestens eine Person ist besser gestellt. Pareto-unvergleichbar wären T und ω erst, wenn eine Person verlieren würde.','Pareto-superior means: no one is worse off and at least one individual is better off. T and ω would only be not Pareto-comparable if one individual lost.']},
+   e:['Pareto-besser heißt: Niemand ist schlechter und mindestens eine Person ist besser gestellt. T und ω wären Pareto-unvergleichbar, wenn eine Person besser und die andere schlechter gestellt wäre.','Pareto-superior means: no one is worse off and at least one individual is better off. T and ω would not be Pareto-comparable if one individual gained and the other lost.']},
   {q:['Angenommen, in einer Anfangsausstattung ω im Inneren der Box gilt GRS<sub>A</sub> = 2 und GRS<sub>B</sub> = 4. Welcher Tausch stellt beide besser?','Suppose that at an initial endowment ω in the interior of the box MRS<sub>A</sub> = 2 and MRS<sub>B</sub> = 4. Which trade makes both better off?'],
    o:[['A gibt eine kleine Menge von x ab und erhält je Einheit 3 Einheiten von y.','A gives up a small quantity of x and receives 3 units of y per unit.'],['A gibt eine kleine Menge von x ab und erhält je Einheit 1 Einheit von y.','A gives up a small quantity of x and receives 1 unit of y per unit.'],['A erhält eine kleine Menge von x und gibt je Einheit 3 Einheiten von y ab.','A receives a small quantity of x and gives up 3 units of y per unit.']],c:0,
    e:['A verlangt für eine Einheit x mindestens 2 Einheiten y, B wäre bereit, bis zu 4 Einheiten y dafür zu geben. Jedes Tauschverhältnis zwischen 2 und 4 stellt beide besser.','A requires at least 2 units of y for one unit of x, and B would be willing to give up to 4 units of y for it. Any exchange ratio between 2 and 4 makes both better off.']}]},
@@ -743,8 +755,8 @@ const STEPS={
   const kA=S.a/S.ga,kB=S.b/S.gb,same=Math.abs(kA-kB)<1e-9*Math.max(kA,kB);
   const dynDe=same?`Hier ist α/β = γ/δ = ${gs(kA)}, die Kontraktkurve ist also die Diagonale y<sub>A</sub> = (${n2(S.Y)}/${n2(S.X)})·x<sub>A</sub>.`:`Hier ist α/β = ${gs(kA)} und γ/δ = ${gs(kB)}.`;
   const dynEn=same?`Here α/β = γ/δ = ${gs(kA)}, so the contract curve is the diagonal y<sub>A</sub> = (${n2(S.Y)}/${n2(S.X)})·x<sub>A</sub>.`:`Here α/β = ${gs(kA)} and γ/δ = ${gs(kB)}.`;
-  const out=[['Herleitung: Kontraktkurve bei Cobb-Douglas-Präferenzen',`<p>Mit u<sub>A</sub> = x<sub>A</sub><sup>α</sup>y<sub>A</sub><sup>β</sup> und u<sub>B</sub> = x<sub>B</sub><sup>γ</sup>y<sub>B</sub><sup>δ</sup> gilt GRS<sub>A</sub> = (α/β)·y<sub>A</sub>/x<sub>A</sub> und GRS<sub>B</sub> = (γ/δ)·y<sub>B</sub>/x<sub>B</sub>. Auf der Kontraktkurve sind die beiden Grenzraten der Substitution gleich. Mit x<sub>B</sub> = x̄ − x<sub>A</sub> und y<sub>B</sub> = ȳ − y<sub>A</sub> folgt</p><span class="formula">(α/β)·y<sub>A</sub>/x<sub>A</sub> = (γ/δ)·(ȳ − y<sub>A</sub>)/(x̄ − x<sub>A</sub>)</span><p>und aufgelöst nach y<sub>A</sub></p><span class="formula">y<sub>A</sub> = (γ/δ)·ȳ·x<sub>A</sub> / [(α/β)·(x̄ − x<sub>A</sub>) + (γ/δ)·x<sub>A</sub>].</span><p>Haben beide Personen dasselbe Verhältnis α/β = γ/δ, ist die Kontraktkurve die Diagonale der Box. ${dynDe}</p>`],
-   ['Derivation: contract curve with Cobb-Douglas preferences',`<p>With u<sub>A</sub> = x<sub>A</sub><sup>α</sup>y<sub>A</sub><sup>β</sup> and u<sub>B</sub> = x<sub>B</sub><sup>γ</sup>y<sub>B</sub><sup>δ</sup>, MRS<sub>A</sub> = (α/β)·y<sub>A</sub>/x<sub>A</sub> and MRS<sub>B</sub> = (γ/δ)·y<sub>B</sub>/x<sub>B</sub>. On the contract curve the two marginal rates of substitution are equal. With x<sub>B</sub> = x̄ − x<sub>A</sub> and y<sub>B</sub> = ȳ − y<sub>A</sub> this gives</p><span class="formula">(α/β)·y<sub>A</sub>/x<sub>A</sub> = (γ/δ)·(ȳ − y<sub>A</sub>)/(x̄ − x<sub>A</sub>)</span><p>and, solved for y<sub>A</sub>,</p><span class="formula">y<sub>A</sub> = (γ/δ)·ȳ·x<sub>A</sub> / [(α/β)·(x̄ − x<sub>A</sub>) + (γ/δ)·x<sub>A</sub>].</span><p>If both individuals have the same ratio α/β = γ/δ, the contract curve is the diagonal of the box. ${dynEn}</p>`]];
+  const out=[['Herleitung: Kontraktkurve bei Cobb-Douglas-Präferenzen',`<p>Mit u<sub>A</sub> = x<sub>A</sub><sup>α</sup>y<sub>A</sub><sup>β</sup> und u<sub>B</sub> = x<sub>B</sub><sup>γ</sup>y<sub>B</sub><sup>δ</sup> gilt GRS<sub>A</sub> = (α/β)·y<sub>A</sub>/x<sub>A</sub> und GRS<sub>B</sub> = (γ/δ)·y<sub>B</sub>/x<sub>B</sub>. Im Inneren der Box sind auf der Kontraktkurve die beiden Grenzraten der Substitution gleich. Mit x<sub>B</sub> = x̄ − x<sub>A</sub> und y<sub>B</sub> = ȳ − y<sub>A</sub> folgt</p><span class="formula">(α/β)·y<sub>A</sub>/x<sub>A</sub> = (γ/δ)·(ȳ − y<sub>A</sub>)/(x̄ − x<sub>A</sub>)</span><p>und aufgelöst nach y<sub>A</sub></p><span class="formula">y<sub>A</sub> = (γ/δ)·ȳ·x<sub>A</sub> / [(α/β)·(x̄ − x<sub>A</sub>) + (γ/δ)·x<sub>A</sub>].</span><p>Haben beide Personen dasselbe Verhältnis α/β = γ/δ, ist die Kontraktkurve die Diagonale der Box. ${dynDe}</p>`],
+   ['Derivation: contract curve with Cobb-Douglas preferences',`<p>With u<sub>A</sub> = x<sub>A</sub><sup>α</sup>y<sub>A</sub><sup>β</sup> and u<sub>B</sub> = x<sub>B</sub><sup>γ</sup>y<sub>B</sub><sup>δ</sup>, MRS<sub>A</sub> = (α/β)·y<sub>A</sub>/x<sub>A</sub> and MRS<sub>B</sub> = (γ/δ)·y<sub>B</sub>/x<sub>B</sub>. In the interior of the box, the two marginal rates of substitution are equal on the contract curve. With x<sub>B</sub> = x̄ − x<sub>A</sub> and y<sub>B</sub> = ȳ − y<sub>A</sub> this gives</p><span class="formula">(α/β)·y<sub>A</sub>/x<sub>A</sub> = (γ/δ)·(ȳ − y<sub>A</sub>)/(x̄ − x<sub>A</sub>)</span><p>and, solved for y<sub>A</sub>,</p><span class="formula">y<sub>A</sub> = (γ/δ)·ȳ·x<sub>A</sub> / [(α/β)·(x̄ − x<sub>A</sub>) + (γ/δ)·x<sub>A</sub>].</span><p>If both individuals have the same ratio α/β = γ/δ, the contract curve is the diagonal of the box. ${dynEn}</p>`]];
   const K=coreRange();
   if(K)out.push(['Zahlenbeispiel: Kern',`<p>Auf der Kontraktkurve ist ${nA()} bei x<sub>A</sub> ≈ ${n2(K[0])} genauso gut gestellt wie bei ω und ${nB()} bei x<sub>A</sub> ≈ ${n2(K[1])}. Der Kern umfasst daher die Allokationen auf der Kontraktkurve mit ${n2(K[0])} ≤ x<sub>A</sub> ≤ ${n2(K[1])}.</p>`],
    ['Numerical example: core',`<p>On the contract curve, ${nA()} is as well off as at ω at x<sub>A</sub> ≈ ${n2(K[0])}, and ${nB()} at x<sub>A</sub> ≈ ${n2(K[1])}. The core therefore comprises the allocations on the contract curve with ${n2(K[0])} ≤ x<sub>A</sub> ≤ ${n2(K[1])}.</p>`]);
@@ -756,7 +768,7 @@ const STEPS={
    show:()=>!!feas().effOut,na:NA,
    ok:()=>{const c=cmpT();return effT()&&(c.A<0||c.B<0)},fb:()=>{const w=cmpT().A<0?nA():nB();return tr(`Auch dort ist T Pareto-effizient: Keine Person lässt sich besser stellen, ohne die andere schlechter zu stellen. Gegenüber ω ist T aber keine Pareto-Verbesserung, weil ${w} schlechter gestellt ist. Pareto-Effizienz sagt nichts über die Verteilung aus.`,`T is Pareto efficient there too: no individual can be made better off without making the other worse off. Compared with ω, however, T is not a Pareto improvement because ${w} is worse off. Pareto efficiency says nothing about distribution.`)}},
   {q:['Den Kern unter „Anzeigen“ einblenden.','Show the core under “Display”.'],
-   ok:()=>!!S.core,fb:()=>tr('Der Kern ist der Teil der Kontraktkurve im Einigungsbereich. Er zeigt, wo ein freiwilliger Tausch enden kann, aber nicht, wo genau.','The core is the part of the contract curve within the region of mutual gains. It shows where voluntary trade can end, but not exactly where.')}],
+   ok:()=>!!S.core,fb:()=>{const K=coreRange();return K&&K[1]-K[0]<1e-9*S.X?tr('Hier besteht der Kern nur aus einem Punkt: ω ist bereits Pareto-effizient, ein freiwilliger Tausch ändert nichts.','Here the core consists of a single point: ω is already Pareto efficient, so voluntary trade changes nothing.'):tr('Der Kern ist der Teil der Kontraktkurve im Einigungsbereich. Im Allgemeinen enthält er mehrere mögliche Ergebnisse eines freiwilligen Tauschs.','The core is the part of the contract curve within the region of mutual gains. In general it contains several possible outcomes of voluntary trade.')}}],
  quiz:[
   {q:['Eine Allokation liegt auf der Kontraktkurve. Was folgt daraus?','An allocation lies on the contract curve. What follows?'],
    o:[['Sie ist Pareto-effizient.','It is Pareto efficient.'],['Sie stellt beide Personen besser als ω.','It makes both individuals better off than ω.'],['Sie liegt im Kern.','It lies in the core.']],c:0,
@@ -778,8 +790,8 @@ const STEPS={
 <p>therefore passes through ω and has the slope −p<sub>x</sub>/p<sub>y</sub>. Because the quantities of ${B} are measured from the opposite corner, the same line is also the budget line of ${B}. If the price ratio changes, the budget line rotates around ω.</p>
 <p>Each individual chooses the bundle on the budget line that maximises their utility. With smooth indifference curves and an interior solution, the budget line touches an indifference curve there: MRS = p<sub>x</sub>/p<sub>y</sub>. The difference between the desired bundle and the initial endowment is <b>net demand</b>, for example x<sub>A</sub> − ω<sub>A</sub><sup>x</sup>. If it is positive, the individual wants to buy the good; if it is negative, they want to sell it.</p>
 <p>The two individuals plan independently of each other. Their desired bundles, shown in the diagram as the dot for ${A} and the square for ${B}, therefore generally do not coincide: what one individual wants to sell need not match what the other wants to buy.</p>`]},
- more:()=>[['Herleitung: Nachfrage bei Cobb-Douglas-Präferenzen',`<p>Bei u<sub>A</sub> = x<sub>A</sub><sup>α</sup>y<sub>A</sub><sup>β</sup> ist GRS<sub>A</sub> = (α/β)·y<sub>A</sub>/x<sub>A</sub>. Im Optimum gilt GRS<sub>A</sub> = p<sub>x</sub>/p<sub>y</sub>, also p<sub>y</sub>·y<sub>A</sub> = (β/α)·p<sub>x</sub>·x<sub>A</sub>. Eingesetzt in die Budgetgleichung p<sub>x</sub>·x<sub>A</sub> + p<sub>y</sub>·y<sub>A</sub> = I<sub>A</sub> ergibt sich p<sub>x</sub>·x<sub>A</sub>·(α+β)/α = I<sub>A</sub>. ${nA()} gibt also den Anteil α/(α+β) des Einkommens für ${gX()} aus und den Anteil β/(α+β) für ${gY()}:</p><span class="formula">x<sub>A</sub> = α/(α+β) · I<sub>A</sub>/p<sub>x</sub>, &nbsp; y<sub>A</sub> = β/(α+β) · I<sub>A</sub>/p<sub>y</sub></span><p>Für ${nB()} gilt dasselbe mit γ und δ. Die Exponenten müssen sich nicht zu 1 addieren; für die Nachfrage zählt nur ihr Verhältnis.</p>`],
-  ['Derivation: demand with Cobb-Douglas preferences',`<p>With u<sub>A</sub> = x<sub>A</sub><sup>α</sup>y<sub>A</sub><sup>β</sup>, MRS<sub>A</sub> = (α/β)·y<sub>A</sub>/x<sub>A</sub>. At the optimum MRS<sub>A</sub> = p<sub>x</sub>/p<sub>y</sub>, so p<sub>y</sub>·y<sub>A</sub> = (β/α)·p<sub>x</sub>·x<sub>A</sub>. Substituting into the budget equation p<sub>x</sub>·x<sub>A</sub> + p<sub>y</sub>·y<sub>A</sub> = I<sub>A</sub> gives p<sub>x</sub>·x<sub>A</sub>·(α+β)/α = I<sub>A</sub>. Hence ${nA()} spends the share α/(α+β) of income on ${gX()} and the share β/(α+β) on ${gY()}:</p><span class="formula">x<sub>A</sub> = α/(α+β) · I<sub>A</sub>/p<sub>x</sub>, &nbsp; y<sub>A</sub> = β/(α+β) · I<sub>A</sub>/p<sub>y</sub></span><p>The same holds for ${nB()} with γ and δ. The exponents need not sum to 1; only their ratio matters for demand.</p>`],
+ more:()=>[['Herleitung: Nachfrage bei Cobb-Douglas-Präferenzen',`<p>Bei u<sub>A</sub> = x<sub>A</sub><sup>α</sup>y<sub>A</sub><sup>β</sup> ist GRS<sub>A</sub> = (α/β)·y<sub>A</sub>/x<sub>A</sub>. Bei positivem Einkommen gilt im Optimum GRS<sub>A</sub> = p<sub>x</sub>/p<sub>y</sub>, also p<sub>y</sub>·y<sub>A</sub> = (β/α)·p<sub>x</sub>·x<sub>A</sub>. Eingesetzt in die Budgetgleichung p<sub>x</sub>·x<sub>A</sub> + p<sub>y</sub>·y<sub>A</sub> = I<sub>A</sub> ergibt sich p<sub>x</sub>·x<sub>A</sub>·(α+β)/α = I<sub>A</sub>. ${nA()} gibt also den Anteil α/(α+β) des Einkommens für ${gX()} aus und den Anteil β/(α+β) für ${gY()}:</p><span class="formula">x<sub>A</sub> = α/(α+β) · I<sub>A</sub>/p<sub>x</sub>, &nbsp; y<sub>A</sub> = β/(α+β) · I<sub>A</sub>/p<sub>y</sub></span><p>Für ${nB()} gilt dasselbe mit γ und δ. Die Exponenten müssen sich nicht zu 1 addieren; für die Nachfrage zählt nur ihr Verhältnis.</p>`],
+  ['Derivation: demand with Cobb-Douglas preferences',`<p>With u<sub>A</sub> = x<sub>A</sub><sup>α</sup>y<sub>A</sub><sup>β</sup>, MRS<sub>A</sub> = (α/β)·y<sub>A</sub>/x<sub>A</sub>. With positive income, at the optimum MRS<sub>A</sub> = p<sub>x</sub>/p<sub>y</sub>, so p<sub>y</sub>·y<sub>A</sub> = (β/α)·p<sub>x</sub>·x<sub>A</sub>. Substituting into the budget equation p<sub>x</sub>·x<sub>A</sub> + p<sub>y</sub>·y<sub>A</sub> = I<sub>A</sub> gives p<sub>x</sub>·x<sub>A</sub>·(α+β)/α = I<sub>A</sub>. Hence ${nA()} spends the share α/(α+β) of income on ${gX()} and the share β/(α+β) on ${gY()}:</p><span class="formula">x<sub>A</sub> = α/(α+β) · I<sub>A</sub>/p<sub>x</sub>, &nbsp; y<sub>A</sub> = β/(α+β) · I<sub>A</sub>/p<sub>y</sub></span><p>The same holds for ${nB()} with γ and δ. The exponents need not sum to 1; only their ratio matters for demand.</p>`],
   ['Vertiefung: Offerkurven',`<p>Verbindet man die gewünschten Bündel einer Person für alle Preisverhältnisse, erhält man ihre <b>Offerkurve</b>. Bei Cobb-Douglas-Präferenzen und einer Ausstattung mit beiden Gütern verläuft sie durch ω, denn bei dem Preisverhältnis, das der GRS in ω entspricht, behält die Person ihre Anfangsausstattung. Bei Leontief-Präferenzen liegen die optimalen Bündel dagegen auf dem Strahl durch die Knickpunkte. Die Offerkurven lassen sich unter „Anzeigen“ einblenden. Schneiden sie sich in einem Punkt, den beide Personen beim selben Preisverhältnis wählen, passen ihre Pläne zusammen: Das ist ein Wettbewerbsgleichgewicht, um das es im nächsten Schritt geht.</p>`],
   ['Further reading: offer curves',`<p>Connecting the desired bundles of an individual for all price ratios gives their <b>offer curve</b>. With Cobb-Douglas preferences and an endowment of both goods it passes through ω, because at the price ratio equal to the MRS at ω the individual keeps the initial endowment. With Leontief preferences, by contrast, the optimal bundles lie on the ray through the kinks. The offer curves can be shown under “Display”. If they intersect at a point that both individuals choose at the same price ratio, their plans match: this is a competitive equilibrium, the subject of the next step.</p>`]],
  tasks:[
@@ -788,7 +800,7 @@ const STEPS={
    fb:()=>tr(`Ob ${nA()} ${gX()} kauft oder verkauft, hängt vom Preisverhältnis ab: Ist ${gX()} relativ billig (flache Budgetgerade), möchte ${nA()} ${gX()} kaufen; ist ${gX()} relativ teuer (steile Budgetgerade), möchte ${nA()} ${gX()} verkaufen.`,`Whether ${nA()} buys or sells ${gX()} depends on the price ratio: if ${gX()} is relatively cheap (flat budget line), ${nA()} wants to buy ${gX()}; if ${gX()} is relatively expensive (steep budget line), ${nA()} wants to sell ${gX()}.`)},
   {q:()=>[`Das Preisverhältnis suchen, bei dem ${nA()} weder kaufen noch verkaufen möchte.`,`Find the price ratio at which ${nA()} wants neither to buy nor to sell.`],
    show:()=>!!rA0(),ok:()=>{const r=rA0();return !!r&&Math.abs(pr()/r-1)<1e-9},
-   fb:()=>tr(`Bei p<sub>x</sub>/p<sub>y</sub> = ${gs(rA0())}, also der GRS von ${nA()} in ω, berührt die Budgetgerade die Indifferenzkurve von ${nA()} in ω. ${nA()} behält dann die Anfangsausstattung.`,`At p<sub>x</sub>/p<sub>y</sub> = ${gs(rA0())}, the MRS of ${nA()} at ω, the budget line touches the indifference curve of ${nA()} at ω. ${nA()} then keeps the initial endowment.`)},
+   fb:()=>tr(`Bei p<sub>x</sub>/p<sub>y</sub> = ${priceText(rA0())}, also bei GRS<sub>A</sub> in ω, berührt die Budgetgerade die Indifferenzkurve von ${nA()} in ω. ${nA()} behält dann die Anfangsausstattung.`,`At p<sub>x</sub>/p<sub>y</sub> = ${priceText(rA0())}, i.e. MRS<sub>A</sub> at ω, the budget line touches the indifference curve of ${nA()} at ω. ${nA()} then keeps the initial endowment.`)},
   {q:['Die Kauf- und Verkaufspfeile unter „Anzeigen“ einblenden und ablesen, wer welches Gut kaufen möchte.','Show the buy and sell arrows under “Display” and read off who wants to buy which good.'],
    ok:()=>!!S.arr,fb:()=>tr(`Beim eingestellten Preisverhältnis möchte ${nA()} ${plans('A')}, ${nB()} möchte ${plans('B')}.`,`At the current price ratio ${nA()} wants to ${plans('A')}, and ${nB()} wants to ${plans('B')}.`)}],
  quiz:[
@@ -797,10 +809,11 @@ const STEPS={
    e:['Budgetmenge und Nachfrage hängen nur vom Preisverhältnis ab. Werden beide Preise mit demselben Faktor multipliziert, ändert sich der Wert der Anfangsausstattung im selben Verhältnis.','The budget set and demand depend only on the price ratio. If both prices are multiplied by the same factor, the value of the initial endowment changes in the same proportion.']},
   {q:['Wovon hängt das Einkommen einer Person in der Tauschökonomie ab?','What does an individual’s income in the exchange economy depend on?'],
    o:[['Von den Preisen und den Mengen ihrer Anfangsausstattung.','On the prices and the quantities of their initial endowment.'],['Nur von ihren Präferenzen.','Only on their preferences.'],['Von keinem der beiden, es ist fest vorgegeben.','On neither; it is fixed.']],c:0,
-   e:['I<sub>A</sub> = p<sub>x</sub>·ω<sub>A</sub><sup>x</sup> + p<sub>y</sub>·ω<sub>A</sub><sup>y</sup>. Ändern sich die Preise, ändert sich auch das Einkommen; deshalb dreht sich die Budgetgerade um ω, statt sich zu verschieben.','I<sub>A</sub> = p<sub>x</sub>·ω<sub>A</sub><sup>x</sup> + p<sub>y</sub>·ω<sub>A</sub><sup>y</sup>. If prices change, income changes too; that is why the budget line rotates around ω instead of shifting.']}]},
+   e:['I<sub>A</sub> = p<sub>x</sub>·ω<sub>A</sub><sup>x</sup> + p<sub>y</sub>·ω<sub>A</sub><sup>y</sup>. Das Einkommen entspricht dem Marktwert der Anfangsausstattung und hängt daher von den Preisen ab. Ändert sich das Preisverhältnis, dreht sich die Budgetgerade um ω, statt sich zu verschieben.','I<sub>A</sub> = p<sub>x</sub>·ω<sub>A</sub><sup>x</sup> + p<sub>y</sub>·ω<sub>A</sub><sup>y</sup>. Income equals the market value of the initial endowment and therefore depends on prices. If the price ratio changes, the budget line rotates around ω instead of shifting.']}]},
 5:{t:['Wettbewerbs­gleichgewicht','Competitive equilibrium'],
  h:['Bei welchem Preisverhältnis passen die Kauf- und Verkaufspläne zusammen?','At which price ratio do the purchase and sales plans match?'],
- lq:['Die Budgetgerade drehen oder die Preisanpassung abspielen, bis die gewünschten Bündel beider Personen auf denselben Punkt fallen.','Rotate the budget line or play the price adjustment until the desired bundles of both individuals coincide.'],
+ lq:()=>eqOK()?['Die Budgetgerade drehen oder die Preisanpassung abspielen, bis die gewünschten Bündel beider Personen auf denselben Punkt fallen.','Rotate the budget line or play the price adjustment until the desired bundles of both individuals coincide.']
+   :['Die Budgetgerade drehen oder die Preisanpassung abspielen und beobachten, wie sich Überschussnachfrage und Überschussangebot verändern. Hier gibt es kein einstellbares Gleichgewicht mit zwei positiven Preisen.','Rotate the budget line or play the price adjustment and observe how excess demand and excess supply change. Here there is no attainable equilibrium with two positive prices.'],
  body:()=>{const x=gX();return [
 `<p>Die <b>Überschussnachfrage</b> nach einem Gut ist die insgesamt gewünschte Menge abzüglich der vorhandenen Menge: z<sub>x</sub> = x<sub>A</sub> + x<sub>B</sub> − x̄ und z<sub>y</sub> = y<sub>A</sub> + y<sub>B</sub> − ȳ. Ist z<sub>x</sub> positiv, möchten die Personen zusammen mehr von ${x} haben, als vorhanden ist; ist z<sub>x</sub> negativ, liegt ein Überschussangebot vor.</p>
 <p>Ein <b>Wettbewerbsgleichgewicht</b> besteht aus Preisen p<sub>x</sub> und p<sub>y</sub> zusammen mit einer Allokation, bei der jede Person bei diesen Preisen ihren Nutzen maximiert und beide Märkte geräumt sind: z<sub>x</sub> = 0 und z<sub>y</sub> = 0. In der Box fallen die gewünschten Bündel dann auf denselben Punkt.</p>
@@ -814,7 +827,7 @@ const STEPS={
 <div class="sumbox"><b>Equilibrium and efficiency</b><ul><li>The equilibrium allocation is Pareto efficient (<b>first fundamental theorem of welfare economics</b>): an allocation that makes one individual better off and no one worse off would, at the equilibrium prices, cost more in total than the available quantities of goods.</li><li>With smooth indifference curves and interior solutions this shows in the diagram: MRS<sub>A</sub> = p<sub>x</sub>/p<sub>y</sub> = MRS<sub>B</sub>. The indifference curves touch, and the equilibrium allocation lies on the contract curve.</li><li>Each individual could keep their initial endowment. In equilibrium no individual is therefore worse off than at ω: the equilibrium allocation lies in the core.</li></ul></div>`]},
  more:()=>{const out=[];
   if(S.tA==='cd'&&S.tB==='cd'){const sA=S.a/(S.a+S.ga),sB=S.b/(S.b+S.gb),num=sA*S.ya+sB*S.yb,den=(1-sA)*S.xa+(1-sB)*S.xb;
-   const dDe=den>0?`Hier ist s<sub>A</sub> = ${gs(sA)} und s<sub>B</sub> = ${gs(sB)}, also p<sub>x</sub>/p<sub>y</sub> = ${gs(num)}/${gs(den)} ≈ ${gs(num/den)}.`:'',dEn=den>0?`Here s<sub>A</sub> = ${gs(sA)} and s<sub>B</sub> = ${gs(sB)}, so p<sub>x</sub>/p<sub>y</sub> = ${gs(num)}/${gs(den)} ≈ ${gs(num/den)}.`:'';
+   const dDe=den>0?`Hier ist s<sub>A</sub> = ${gs(sA)} und s<sub>B</sub> = ${gs(sB)}, also p<sub>x</sub>/p<sub>y</sub> = ${sig(num)}/${sig(den)} ≈ ${priceText(num/den)}.`:'',dEn=den>0?`Here s<sub>A</sub> = ${gs(sA)} and s<sub>B</sub> = ${gs(sB)}, so p<sub>x</sub>/p<sub>y</sub> = ${sig(num)}/${sig(den)} ≈ ${priceText(num/den)}.`:'';
    out.push(['Herleitung: Gleichgewicht bei Cobb-Douglas-Präferenzen',`<p>Mit den Ausgabenanteilen s<sub>A</sub> = α/(α+β) und s<sub>B</sub> = γ/(γ+δ) lautet die Bedingung für den Markt für ${gX()}</p><span class="formula">s<sub>A</sub>·I<sub>A</sub>/p<sub>x</sub> + s<sub>B</sub>·I<sub>B</sub>/p<sub>x</sub> = x̄.</span><p>Wegen des Walras-Gesetzes ist dann auch der Markt für ${gY()} geräumt. Normiert man p<sub>y</sub> = 1 und setzt I<sub>A</sub> = p<sub>x</sub>·ω<sub>A</sub><sup>x</sup> + ω<sub>A</sub><sup>y</sup> und I<sub>B</sub> = p<sub>x</sub>·ω<sub>B</sub><sup>x</sup> + ω<sub>B</sub><sup>y</sup> ein, folgt</p><span class="formula">p<sub>x</sub>/p<sub>y</sub> = (s<sub>A</sub>ω<sub>A</sub><sup>y</sup> + s<sub>B</sub>ω<sub>B</sub><sup>y</sup>) / ((1 − s<sub>A</sub>)ω<sub>A</sub><sup>x</sup> + (1 − s<sub>B</sub>)ω<sub>B</sub><sup>x</sup>).</span><p>${dDe}</p>`],
     ['Derivation: equilibrium with Cobb-Douglas preferences',`<p>With the expenditure shares s<sub>A</sub> = α/(α+β) and s<sub>B</sub> = γ/(γ+δ), the condition for the market for ${gX()} is</p><span class="formula">s<sub>A</sub>·I<sub>A</sub>/p<sub>x</sub> + s<sub>B</sub>·I<sub>B</sub>/p<sub>x</sub> = x̄.</span><p>By Walras’ law the market for ${gY()} then clears as well. Normalising p<sub>y</sub> = 1 and substituting I<sub>A</sub> = p<sub>x</sub>·ω<sub>A</sub><sup>x</sup> + ω<sub>A</sub><sup>y</sup> and I<sub>B</sub> = p<sub>x</sub>·ω<sub>B</sub><sup>x</sup> + ω<sub>B</sub><sup>y</sup> gives</p><span class="formula">p<sub>x</sub>/p<sub>y</sub> = (s<sub>A</sub>ω<sub>A</sub><sup>y</sup> + s<sub>B</sub>ω<sub>B</sub><sup>y</sup>) / ((1 − s<sub>A</sub>)ω<sub>A</sub><sup>x</sup> + (1 − s<sub>B</sub>)ω<sub>B</sub><sup>x</sup>).</span><p>${dEn}</p>`]);}
   out.push(['Zweiter Hauptsatz der Wohlfahrtsökonomik','<p>Unter geeigneten Voraussetzungen, insbesondere bei konvexen Präferenzen, gilt auch eine Umkehrung des ersten Hauptsatzes: Eine Pareto-effiziente Allokation lässt sich als Wettbewerbsgleichgewicht erreichen, wenn die Anfangsausstattungen vorher geeignet umverteilt werden. Bei glatten Indifferenzkurven und einer inneren Allokation wird ω dazu auf die gemeinsame Tangente der beiden Indifferenzkurven in dieser Allokation verschoben; sie ist die Budgetgerade im neuen Gleichgewicht. Bei Cobb-Douglas-Präferenzen lässt sich das ausprobieren, indem ω in diesem Schritt verschoben und anschließend das gleichgewichtige Preisverhältnis eingestellt wird.</p>'],
@@ -826,7 +839,7 @@ const STEPS={
    ok:cleared,fb:()=>tr(`Bei p<sub>x</sub>/p<sub>y</sub> = ${priceText(pr())} fallen die gewünschten Bündel zusammen: Das ist das Wettbewerbsgleichgewicht.`,`At p<sub>x</sub>/p<sub>y</sub> = ${priceText(pr())} the desired bundles coincide: this is the competitive equilibrium.`)},
   {q:['Im Gleichgewicht die Kontraktkurve unter „Anzeigen“ einblenden.','In equilibrium, show the contract curve under “Display”.'],
    show:eqOK,na:NAEQ,
-   ok:()=>cleared()&&!!S.cc,fb:()=>S.tA==='cd'&&S.tB==='cd'?tr('Die Gleichgewichtsallokation liegt auf der Kontraktkurve: Beide Indifferenzkurven berühren dort die Budgetgerade und damit einander.','The equilibrium allocation lies on the contract curve: both indifference curves touch the budget line there and hence each other.'):tr('Die Gleichgewichtsallokation gehört zu den Pareto-effizienten Allokationen, auch wenn sich die Indifferenzkurven bei diesen Präferenzen nicht berühren müssen.','The equilibrium allocation belongs to the Pareto-efficient allocations, even though with these preferences the indifference curves need not touch.')},
+   ok:()=>cleared()&&!!S.cc,fb:()=>{const d=demand(pr());return d.xA>1e-9&&d.yA>1e-9&&d.xB>1e-9&&d.yB>1e-9?tr('Die Gleichgewichtsallokation liegt auf der Kontraktkurve: Beide Indifferenzkurven berühren dort die Budgetgerade und damit einander.','The equilibrium allocation lies on the contract curve: both indifference curves touch the budget line there and hence each other.'):tr('Die Gleichgewichtsallokation gehört zu den Pareto-effizienten Allokationen, auch wenn sich die Indifferenzkurven bei diesen Präferenzen nicht berühren müssen.','The equilibrium allocation belongs to the Pareto-efficient allocations, even though with these preferences the indifference curves need not touch.')}},
   {q:['Im Gleichgewicht zusätzlich den Kern einblenden.','In equilibrium, also show the core.'],
    show:eqOK,na:NAEQ,
    ok:()=>cleared()&&!!S.core,fb:()=>tr('Die Gleichgewichtsallokation liegt im Kern: Beide Personen sind mindestens so gut gestellt wie bei ω.','The equilibrium allocation lies in the core: both individuals are at least as well off as at ω.')}],
@@ -840,9 +853,9 @@ const STEPS={
   {q:['Warum ist das Wettbewerbsgleichgewicht bei glatten Indifferenzkurven und inneren Lösungen Pareto-effizient?','Why is the competitive equilibrium Pareto efficient with smooth indifference curves and interior solutions?'],
    o:[['Beide Personen wählen ein Bündel mit GRS = p<sub>x</sub>/p<sub>y</sub>, ihre GRS stimmen also überein.','Both individuals choose a bundle with MRS = p<sub>x</sub>/p<sub>y</sub>, so their marginal rates of substitution coincide.'],['Im Gleichgewicht besitzen beide Personen gleich viel von jedem Gut.','In equilibrium both individuals own the same amount of each good.'],['Im Gleichgewicht stellt sich keine Person besser als bei ω.','In equilibrium no individual is better off than at ω.']],c:0,
    e:['Beide Personen richten ihre GRS am selben Preisverhältnis aus. Damit berühren sich ihre Indifferenzkurven, und es gibt keinen weiteren Tausch, der beide besser stellt.','Both individuals align their MRS with the same price ratio. Their indifference curves therefore touch, and there is no further trade that makes both better off.']},
-  {q:['Ist jede Allokation im Kern ein Wettbewerbsgleichgewicht bei den gegebenen Anfangsausstattungen?','Is every allocation in the core a competitive equilibrium for the given initial endowments?'],
+  {q:['Ist jede Allokation im Kern einer Tauschökonomie zwangsläufig eine Gleichgewichtsallokation?','Is every allocation in the core of an exchange economy necessarily an equilibrium allocation?'],
    o:[['Nein, im Allgemeinen ist nur ein Teil des Kerns, oft ein einziger Punkt, ein Gleichgewicht.','No, in general only part of the core, often a single point, is an equilibrium.'],['Ja, denn alle Allokationen im Kern sind Pareto-effizient.','Yes, because all allocations in the core are Pareto efficient.'],['Ja, denn im Kern ist keine Person schlechter gestellt als bei ω.','Yes, because in the core no individual is worse off than at ω.']],c:0,
-   e:['Jedes Wettbewerbsgleichgewicht liegt im Kern, aber nicht umgekehrt. Im Gleichgewicht müssen beide Personen bei denselben Preisen genau diese Allokation wählen: Bei glatten Indifferenzkurven muss die Budgetgerade durch ω dort beide Indifferenzkurven berühren. Kontraktkurve: Pareto-effizient. Kern: zusätzlich niemand schlechter als bei ω. Gleichgewicht: zusätzlich zueinander passende Pläne bei gemeinsamen Preisen.','Every competitive equilibrium lies in the core, but not vice versa. In equilibrium both individuals must choose exactly this allocation at the same prices: with smooth indifference curves, the budget line through ω must touch both indifference curves there. Contract curve: Pareto efficient. Core: in addition no one worse off than at ω. Equilibrium: in addition matching plans at common prices.']}]}
+   e:['Jedes Wettbewerbsgleichgewicht liegt im Kern, aber nicht umgekehrt. Im Gleichgewicht müssen beide Personen bei denselben Preisen genau diese Allokation wählen: Bei glatten Indifferenzkurven und einer inneren Lösung berührt die Budgetgerade durch ω dort beide Indifferenzkurven. Kontraktkurve: Pareto-effizient. Kern: zusätzlich niemand schlechter als bei ω. Gleichgewicht: zusätzlich zueinander passende Pläne bei gemeinsamen Preisen.','Every competitive equilibrium lies in the core, but not vice versa. In equilibrium both individuals must choose exactly this allocation at the same prices: with smooth indifference curves and an interior solution, the budget line through ω is tangent to both indifference curves at that allocation. Contract curve: Pareto efficient. Core: in addition no one worse off than at ω. Equilibrium: in addition matching plans at common prices.']}]}
 };
 /* Kern auf der Kontraktkurve bei Cobb-Douglas-Präferenzen: Bereich von x_A */
 function coreRange(){
@@ -876,7 +889,7 @@ function renderStep(){
     $('more').innerHTML='';$('quiz').innerHTML='';$('tasks').innerHTML='';return;
   }
   // An der Grafik: allgemeine Leitfrage des Schritts, darunter der erste Handgriff an der Grafik
-  const tryIt=`<b>${tr('Ausprobieren','Try it')}:</b> ${tr(...st.lq)}`;
+  const tryIt=`<b>${tr('Ausprobieren','Try it')}:</b> ${tr(...val(st.lq))}`;
   $('lq').innerHTML=`<span class="lqq"><b>${tr('Leitfrage','Guiding question')}:</b> ${tr(...st.h)}</span><span class="lqa">${tryIt}</span>`;
   // Schmale Bildschirme: Die Leitfrage steht dort als Überschrift, der Handgriff direkt darunter
   $('stepBody').innerHTML=`<h2>${tr(...st.h)}</h2><p class="lq lqm">${tryIt}</p>${tr(...val(st.body))}`;
@@ -897,7 +910,7 @@ function tasks(){
   if(key!==BODYKEY){BODYKEY=key;const open=[...document.querySelectorAll('#more details')].map(d=>d.open);renderStep();document.querySelectorAll('#more details').forEach((d,i)=>{if(open[i])d.open=true})}
   if(S.st===4){const d=demand(pr()),nx=d.xA-S.xa;if(nx>1e-6*S.X)SEEN.buy=1;if(nx<-1e-6*S.X)SEEN.sell=1}
   $('tasks').innerHTML=st.tasks.map((t,i)=>{
-    if(t.show&&!t.show())return t.na?`<li class="na"><span class="ic" aria-hidden="true">–</span><span>${tr(...val(t.q))}<span class="fb nafb">${t.na()}</span></span></li>`:'';
+    if(t.show&&!DONE[i]&&!t.ok()&&!t.show())return t.na?`<li class="na"><span class="ic" aria-hidden="true">–</span><span>${tr(...val(t.q))}<span class="fb nafb">${t.na()}</span></span></li>`:'';
     if(!DONE[i]&&t.ok())DONE[i]=1;
     const d=!!DONE[i];
     return `<li class="${d?'done':''}"><span class="ic" aria-hidden="true">${d?'✓':'○'}</span><span>${tr(...val(t.q))}${d?`<span class="fb">${t.ok()?t.fb():tr('Erledigt.','Done.')}</span>`:''}</span></li>`}).join('');
@@ -906,10 +919,10 @@ function tasks(){
 function figStatus(){
   const el=$('figSt'),A=nA(),B=nB();let t='';
   if(TT()){
-    const c=cmpT(),part=(n,v)=>v===0?tr(`${n} genauso gut gestellt wie bei ω`,`${n} equally well off as at ω`):tr(`${n} ${v>0?'besser':'schlechter'} gestellt als bei ω`,`${n} ${v>0?'better':'worse'} off than at ω`);
+    const c=cmpT(),part=(n,v)=>v===0?tr(`${n} genauso gut gestellt wie bei ω`,`${n} as well off as at ω`):tr(`${n} ${v>0?'besser':'schlechter'} gestellt als bei ω`,`${n} ${v>0?'better':'worse'} off than at ω`);
     if(Math.hypot(S.tx-S.xa,S.ty-S.ya)<1e-12)t=tr('T liegt in ω: Noch wurde nicht getauscht.','T lies at ω: no trade has taken place yet.');
     else{
-      const sh=v=>v===0?tr('genauso gut gestellt','equally well off'):v>0?tr('besser gestellt','better off'):tr('schlechter gestellt','worse off');
+      const sh=v=>v===0?tr('genauso gut gestellt','as well off'):v>0?tr('besser gestellt','better off'):tr('schlechter gestellt','worse off');
       t=c.A===c.B?(c.A===0?tr(`Bei T sind ${A} und ${B} genauso gut gestellt wie bei ω.`,`At T, ${A} and ${B} are as well off as at ω.`):tr(`Bei T sind ${A} und ${B} ${sh(c.A)} als bei ω.`,`At T, both ${A} and ${B} are ${sh(c.A)} than at ω.`))
         :tr(`Bei T ist ${part(A,c.A)}, ${B} dagegen ${sh(c.B)}.`,`At T, ${A} is ${part('',c.A).trim()}, whereas ${B} is ${sh(c.B)}.`);
       if(S.st>=2){const s=c.A>=0&&c.B>=0?(c.A+c.B>0?tr('T ist Pareto-besser als ω.','T is Pareto-superior to ω.'):tr('T und ω sind für beide gleich gut.','T and ω are equally good for both.')):c.A*c.B===-1?tr('T und ω sind Pareto-unvergleichbar.','T and ω are not Pareto-comparable.'):tr('ω ist Pareto-besser als T.','ω is Pareto-superior to T.');t+=' '+s}
@@ -1012,7 +1025,9 @@ function draw(t){
   if(S.lens){ // auch bei Ausstattung auf dem Rand (Nutzen 0) zeichnen
     const lo=[],hi=[];
     let thick=false;
-    for(let i=0;i<=600;i++){const x=X*i/600,yl=ymin(PA,UA0,x),yh=Y-ymin(PB,UB0,X-x);if(yl<=yh+1e-9*Y){lo.push([x,Math.max(0,yl)]);hi.push([x,Math.min(Y,Math.max(yl,yh))]);if(yh-yl>1e-9*Y)thick=true}}
+    const xl=[...Array(601).keys()].map(i=>X*i/600);xl.push(S.xa);xl.sort((a,b)=>a-b);
+    for(const x of xl){const yl=ymin(PA,UA0,x),yh=Y-ymin(PB,UB0,X-x);if(yl<=yh+1e-9*Y){lo.push([x,Math.max(0,yl)]);hi.push([x,Math.min(Y,Math.max(yl,yh))]);if(yh-yl>1e-9*Y)thick=true}}
+    if(lo.length===1&&hi[0][1]-lo[0][1]>1e-9*Y)o+=`<path d="${P([lo[0],hi[0]])}" fill="none" stroke="var(--lens)" stroke-width="9" stroke-linecap="round"/>`;
     if(lo.length>1)o+=thick?`<path d="${P(lo.concat(hi.reverse()))}Z" fill="var(--lens)" stroke="var(--a)" stroke-opacity=".25"/>`
       // entarteter Einigungsbereich (z. B. identische lineare Präferenzen): eine Strecke
       :`<path d="${P(lo)}" fill="none" stroke="var(--lens)" stroke-width="9" stroke-linecap="round"/>`;
@@ -1035,10 +1050,11 @@ function draw(t){
     const K=coreRange();
     if(K&&eff.f){
       // Cobb-Douglas: Kern exakt aus den beiden Endpunkten
-      if(K[1]-K[0]<1e-9*X)ccOut+=`<circle cx="${px(K[0])}" cy="${py(eff.f(K[0]))}" r="6" fill="var(--core)"/>`;
+      if(K[1]-K[0]<1e-9*X)ccOut+=`<circle cx="${px(K[0])}" cy="${py(eff.f(K[0]))}" r="14" fill="none" stroke="var(--core)" stroke-width="4"/>`;
       else{const pts=[];for(let i=0;i<=200;i++){const x=K[0]+(K[1]-K[0])*i/200;pts.push([x,eff.f(x)])}ccOut+=`<path d="${P(pts)}" fill="none" stroke="var(--core)" stroke-width="7" stroke-linecap="round" opacity=".9"/>`}
     }else if(eff.curve){
       const runs=[];let cur=[];for(const q of eff.curve){if(ir(q[0],q[1]))cur.push(q);else if(cur.length){runs.push(cur);cur=[]}}if(cur.length)runs.push(cur);
+      if(!runs.length&&isEff(S.xa,S.ya))ccOut+=`<circle cx="${px(S.xa)}" cy="${py(S.ya)}" r="14" fill="none" stroke="var(--core)" stroke-width="4"/>`;
       for(const r of runs)ccOut+=r.length>1?`<path d="${P(r)}" fill="none" stroke="var(--core)" stroke-width="7" stroke-linecap="round" opacity=".9"/>`:`<circle cx="${px(r[0][0])}" cy="${py(r[0][1])}" r="5" fill="var(--core)"/>`;
     }
     if(eff.region){
@@ -1137,7 +1153,7 @@ function draw(t){
     o+=put(l.t,c,`fill:${l.col};paint-order:stroke;stroke:var(--box);stroke-width:4px;stroke-linejoin:round`)}
   tgt.innerHTML=o;
   if(!main)return;
-  const Lg=[['var(--ink)',tr('Budgetgerade','Budget line'),S.bl],['var(--a)',PN('nA'),1],['var(--b)',PN('nB'),1],['var(--cc)',tr('Kontraktkurve','Contract curve'),S.cc],['var(--core)',tr('Kern','Core'),S.core],['var(--lens-l)',tr('Einigungsbereich','Region of mutual gains'),S.lens],['var(--eq)',tr('Wettbewerbsgleichgewicht','Competitive equilibrium'),S.eq]];
+  const Lg=[['var(--ink)',tr('Budgetgerade','Budget line'),S.bl],['var(--a)',PN('nA'),1],['var(--b)',PN('nB'),1],['var(--cc)',tr('Kontraktkurve','Contract curve'),S.cc],['var(--core)',tr('Kern','Core'),S.core],['var(--lens-l)',tr('Einigungsbereich','Region of mutual gains'),S.lens],['var(--eq)',tr('Wettbewerbsgleichgewicht','Competitive equilibrium'),S.eq&&Number.isFinite(eqPrice())&&!noPositivePrice]];
   LEGX=Lg.filter(l=>l[2]).map(l=>({k:'line',c:l[0],t:l[1]}));if(S.opt)LEGX.push({k:'dot',c:'var(--a)',t:PN('nA')+' optimal'},{k:'sq',c:'var(--b)',t:PN('nB')+' optimal'});if(S.opt&&OUT)LEGX.push({k:'txt',t:tr('hohle Symbole: Optimum liegt außerhalb der Box','hollow symbols: optimum lies outside the box')});if(S.oc)LEGX.push({k:'dots',c:'var(--a)',t:tr('Offerkurve','Offer curve')+' '+PN('nA')},{k:'dots',c:'var(--b)',t:tr('Offerkurve','Offer curve')+' '+PN('nB')});if(S.arr)LEGX.push({k:'txt',t:tr('Pfeile: durchgezogen = kaufen, gestrichelt = verkaufen','Arrows: solid = buy, dashed = sell')});LEGX.push({k:'ring',c:'var(--ink)',t:'ω '+tr('Anfangsausstattung','initial endowment')});if(showT)LEGX.push({k:'dia',c:'var(--ink)',t:'T '+tr('Allokation nach dem Tausch','allocation after trade')});
   $('legend').innerHTML=Lg.filter(l=>l[2]).map(l=>`<span><i style="background:${l[0]}"></i>${l[1]}</span>`).join('')+(S.opt?`<span class="lx"><b style="color:var(--a)">●</b> ${PN('nA')} optimal</span><span class="lx"><b style="color:var(--b)">■</b> ${PN('nB')} optimal</span>${OUT?`<span class="lx">${tr('hohle Symbole: Optimum liegt außerhalb der Box','hollow symbols: optimum lies outside the box')}</span>`:''}`:'')+(S.arr?`<span class="lx lnote">${tr('Pfeile: durchgezogen = kaufen, gestrichelt = verkaufen','Arrows: solid = buy, dashed = sell')}</span>`:'')+(S.oc?['a','b'].map(k=>`<span><i style="background:repeating-linear-gradient(90deg,var(--${k}) 0 3px,transparent 3px 7px)"></i>${tr('Offerkurve','Offer curve')} ${PN('n'+k.toUpperCase())}</span>`).join(''):'')+`<span class="lx">○ ω ${tr('Anfangsausstattung','initial endowment')}</span>`+(showT?`<span class="lx">◆ T ${tr('Allokation nach dem Tausch','allocation after trade')}</span>`:'')+(ocNote?`<span style="flex-basis:100%">${ocNote.trim()}</span>`:'')+(ccNote?`<span style="flex-basis:100%">${ccNote}</span>`:'');
 }
@@ -1156,12 +1172,14 @@ svg.addEventListener('pointermove',e=>{
 /* ω verschieben: Gesamtmengen und damit die Box bleiben gleich */
 function moveW(x,y){
   const X=S.X,Y=S.Y,lim=(v,T)=>Math.min(Math.min(T,EMAX),Math.max(Math.max(0,T-EMAX),v));
-  S.xa=lim(Math.round(lim(x,X)*10)/10,X);S.ya=lim(Math.round(lim(y,Y)*10)/10,Y);S.xb=+(X-S.xa).toFixed(4);S.yb=+(Y-S.ya).toFixed(4);update();
+  const ox=S.xa,oy=S.ya;
+  S.xa=lim(Math.round(lim(x,X)*10)/10,X);S.ya=lim(Math.round(lim(y,Y)*10)/10,Y);S.xb=+(X-S.xa).toFixed(4);S.yb=+(Y-S.ya).toFixed(4);
+  if(S.xa!==ox||S.ya!==oy){DONE={};SEEN={}}update();
 }
 /* T verschieben (Schritte 1–3): auf ω, die Indifferenzkurven durch ω, die Kontraktkurve und den Rand der Box einrasten */
 function moveT(x,y,tol,maxU,axis){
   const X=S.X,Y=S.Y,sc=G?G.sc:1,c=(v,M)=>Math.min(M,Math.max(0,v)),lim=Math.min(tol/sc,maxU||Infinity);
-  x=c(Math.round(x*100)/100,X);y=c(Math.round(y*100)/100,Y);
+  if(axis!=='y')x=c(Math.round(x*100)/100,X);else x=c(x,X);if(axis!=='x')y=c(Math.round(y*100)/100,Y);else y=c(y,Y);
   const cand=[[S.xa,S.ya]],PA=PR('A'),PB=PR('B'),sw=P=>({t:P.t,a:P.b,b:P.a});
   if(S.ic0||S.lens){
     const UA0=uA(S.xa,S.ya),UB0=uB(X-S.xa,Y-S.ya);
@@ -1176,13 +1194,14 @@ function moveT(x,y,tol,maxU,axis){
     if(E&&E.region){const [l,h]=E.region(x);if(h-l<1e-9*Y&&l<=h+1e-9)cand.push([x,(l+h)/2])}}
   // Tastatur: nur auf Punkte in Bewegungsrichtung einrasten, damit die Richtung erhalten bleibt
   if(axis){
+    if(axis==='y'&&S.cc){const E=getEff().eff;if(E&&E.f)cand.push([x,E.f(x)])}
     if(axis==='x'&&S.cc){const E=getEff().eff;if(E&&E.f&&y>0&&y<Y){let lo=0,hi=X;for(let j=0;j<60;j++){const m=(lo+hi)/2;if(E.f(m)<y)lo=m;else hi=m}cand.push([(lo+hi)/2,y])}}
     for(let i=cand.length-1;i>=0;i--)if(Math.abs((axis==='x'?cand[i][1]-y:cand[i][0]-x))>1e-9*(axis==='x'?Y:X))cand.splice(i,1);
   }
   let best=null,bd=lim;
   for(const q of cand){if(!Number.isFinite(q[0])||!Number.isFinite(q[1])||q[0]<-1e-9||q[0]>X+1e-9||q[1]<-1e-9||q[1]>Y+1e-9)continue;const dd=Math.hypot(q[0]-x,q[1]-y);if(dd<bd){bd=dd;best=q}}
   if(best){x=c(best[0],X);y=c(best[1],Y)}
-  else{const e=0.6*lim;if(x<e)x=0;if(X-x<e)x=X;if(y<e)y=0;if(Y-y<e)y=Y}
+  else{const e=0.6*lim;if(axis!=='y'){if(x<e)x=0;if(X-x<e)x=X}if(axis!=='x'){if(y<e)y=0;if(Y-y<e)y=Y}}
   S.tx=x;S.ty=y;update(true);
 }
 /* Preisverhältnis auf ein Gleichgewicht (und in Schritt 4 auf das Preisverhältnis ohne Tausch von A) einrasten */
@@ -1284,14 +1303,14 @@ function table(){
   else if(!noPositivePrice && clearsAt(pr()))s=tr(`Bei ${ps} sind beide Märkte geräumt: Das ist das Wettbewerbsgleichgewicht.`,`At ${ps} both markets clear: this is the competitive equilibrium.`);
   else s=tr(`Bei ${ps} gibt es bei ${X} ${zx>0?'eine Überschussnachfrage':'ein Überschussangebot'} von ${quantity(a)} und bei ${Y} ${zy>0?'eine Überschussnachfrage':'ein Überschussangebot'} von ${quantity(b)}.`,
      `At ${ps} there is excess ${zx>0?'demand':'supply'} of ${quantity(a)} for ${X} and excess ${zy>0?'demand':'supply'} of ${quantity(b)} for ${Y}.`)
-     +(isFinite(pe)?` ${tr('Gleichgewichtiges Preisverhältnis','Equilibrium price ratio')}: p<sub>x</sub>/p<sub>y</sub> = ${priceText(pe)}.`:' '+noEqText())+` ${tr('Walras-Gesetz',"Walras' law")}: ${tr('Der Wert der Überschussnachfrage ist null','the value of excess demand is zero')}, p<sub>x</sub>·z<sub>x</sub> + p<sub>y</sub>·z<sub>y</sub> = ${S.px*zx<0?'−':''}${fmt(Math.abs(S.px*zx))} ${S.py*zy<0?'−':'+'} ${fmt(Math.abs(S.py*zy))} = ${fmt(S.px*zx+S.py*zy)} ${tr('(z: Überschussnachfrage, negativ bei Überschussangebot).','(z: excess demand, negative for excess supply).')}`;
+     +(isFinite(pe)?` ${tr('Gleichgewichtiges Preisverhältnis','Equilibrium price ratio')}: p<sub>x</sub>/p<sub>y</sub> = ${priceText(pe)}.`:' '+noEqText())+` ${tr('Walras-Gesetz',"Walras' law")}: ${tr('Der Wert der Überschussnachfrage ist null','the value of excess demand is zero')}, p<sub>x</sub>·z<sub>x</sub> + p<sub>y</sub>·z<sub>y</sub> = ${S.px*zx<0?'−':''}${sig(Math.abs(S.px*zx))} ${S.py*zy<0?'−':'+'} ${sig(Math.abs(S.py*zy))} = 0 ${tr('(z: Überschussnachfrage, negativ bei Überschussangebot).','(z: excess demand, negative for excess supply).')}`;
   const EL=eqList();
   if(S.val&&(EL.length>1||EQI.length))s+=' '+tr(`Gleichgewichtig ist hier nicht nur ein einziges Preisverhältnis, sondern ${eqSetText()}. Welches die Preisanpassung erreicht, hängt vom Ausgangspreis ab.`,`Here not just a single price ratio is an equilibrium, but ${eqSetText()}. Which one the price adjustment reaches depends on the starting price.`);
   if(S.val&&alsoFree.length)s+=' '+tr(`Daneben gibt es Gleichgewichte, in denen ${alsoFree.map(k=>GN(k==='x'?'gx':'gy')).join(' oder ')} ein freies Gut ist (Preis null).`,`There are also equilibria in which ${alsoFree.map(k=>GN(k==='x'?'gx':'gy')).join(' or ')} is a free good (zero price).`);
   if(Number.isFinite(pe)&&!canSetRatio(pe))s+=' '+tr('Dieses Verhältnis liegt außerhalb des einstellbaren Preisbereichs.','This ratio is outside the adjustable price range.');
 
   const ind=[d.indA&&PN('nA'),d.indB&&PN('nB')].filter(Boolean);
-  if(ind.length===2&&clearsAt(pr()))s+=' '+tr(`${ind.join(' und ')} sind bei diesem Preisverhältnis indifferent zwischen allen Bündeln auf der Budgetgeraden. Das Preisverhältnis ist eindeutig, die Gleichgewichtsallokation aber nicht: Jede Allokation auf der Budgetgeraden innerhalb der Box ist eine Gleichgewichtsallokation; angezeigt ist ω.`,`At this price ratio ${ind.join(' and ')} are indifferent between all bundles on the budget line. The price ratio is unique, but the equilibrium allocation is not: every allocation on the budget line within the box is an equilibrium allocation; ω is shown.`);
+  if(ind.length===2&&clearsAt(pr())&&d.mA>1e-12&&d.mB>1e-12)s+=' '+tr(`${ind.join(' und ')} sind bei diesem Preisverhältnis indifferent zwischen allen Bündeln auf der Budgetgeraden. Das Preisverhältnis ist eindeutig, die Gleichgewichtsallokation aber nicht: Jede Allokation auf der Budgetgeraden innerhalb der Box ist eine Gleichgewichtsallokation; angezeigt ist ω.`,`At this price ratio ${ind.join(' and ')} are indifferent between all bundles on the budget line. The price ratio is unique, but the equilibrium allocation is not: every allocation on the budget line within the box is an equilibrium allocation; ω is shown.`);
   else if(ind.length)s+=' '+tr(`${ind.join(' und ')} ${ind.length>1?'sind':'ist'} bei diesem Preisverhältnis indifferent zwischen allen Bündeln auf der Budgetgeraden; angezeigt ist ${clearsAt(pr())?'das Bündel, bei dem beide Märkte geräumt sind':'das Bündel, das den Markt möglichst weitgehend räumt'}.`,`At this price ratio ${ind.join(' and ')} ${ind.length>1?'are':'is'} indifferent between all bundles on the budget line; the bundle shown is ${clearsAt(pr())?'the one at which both markets clear':'the one that comes closest to clearing the market'}.`);}
   if(S.val&&S.opt&&(d.xA>S.X||d.yA>S.Y||d.xB>S.X||d.yB>S.Y))s+=' '+tr('Hinweis: Mindestens ein gewünschtes Konsumbündel liegt außerhalb der Box.','Note: at least one desired bundle lies outside the box.');
   $('status').innerHTML=s;
@@ -1334,7 +1353,7 @@ function fitSticky(){const fc=document.querySelector('.figcard');fc.style.positi
 addEventListener('resize',fitSticky);
 // Auf schmalen Bildschirmen bleibt die Grafik oben stehen: beim Ansteuern von Reglern deren Höhe freihalten
 {const fc=document.querySelector('.figcard'),pad=()=>{document.documentElement.style.scrollPaddingTop=getComputedStyle(fc).position==='sticky'&&innerWidth<=860?(fc.offsetHeight+8)+'px':''};new ResizeObserver(pad).observe(fc);addEventListener('resize',pad)}
-renderStep();update();
+renderStep();snapPrice(1e-6);update();
 }
 </script>
 <script data-goatcounter="https://csander.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>

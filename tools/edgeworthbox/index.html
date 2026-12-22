@@ -467,7 +467,11 @@ $('preset').addEventListener('change',e=>{if(e.target.value==='')return;const p=
 $('lang').addEventListener('click',()=>{const was=LANG;LANG=LANG==='de'?'en':'de';
   // Bezeichnungen eines geladenen Beispiels mit übersetzen
   for(const p of PRESETS){const a=new URLSearchParams(was==='de'?p[2]:p[3]),b=new URLSearchParams(was==='de'?p[3]:p[2]);for(const k of TXT)if(a.get(k)&&S[k]===a.get(k))S[k]=b.get(k)}
-  renderStep();update()});
+  renderStep();update();setLangParam()});
+// Sprachwechsel in der Adresszeile festhalten, ohne neu zu laden; übrige Parameter bleiben erhalten
+function setLangParam(){try{const u=new URL(location.href),h=new URLSearchParams(u.hash.slice(1));
+  if(!u.search&&h.has('lang')){h.set('lang',LANG);u.hash=h.toString()}else u.searchParams.set('lang',LANG);
+  history.replaceState(history.state,'',u)}catch(e){}}
 if(/googleusercontent|googlesites/.test(location.hostname))$('shareWrap').style.display='none';
 for(const k of ['tA','tB'])$('s-'+k).addEventListener('change',e=>{S[k]=e.target.value;DONE={};SEEN={};update()});
 $('setEq').addEventListener('click',()=>{const t=nearestEq();if(!canSetRatio(t)||allRatios)return;remember();setRatio(t);update()});

@@ -478,10 +478,10 @@ ${A?`<p>At point A, the isoquants for ${n0(A.F)} units of food and ${n0(A.C)} un
  more:[[`Vertiefung: Warum ein repräsentativer Haushalt?`,`<p>Haben alle Haushalte dieselben Präferenzen U = F<sup>θ</sup>·C<sup>1−θ</sup>, gibt jeder den Anteil θ seines Einkommens für Nahrungsmittel aus. Bei gegebenen Preisen hängt die gesamte Nachfrage damit nur vom gesamten Einkommen ab, und man kann so rechnen, als gäbe es nur einen Haushalt. Bekleidung dient als Recheneinheit (p<sub>C</sub> = 1).</p>`],
  [`Going further: why a representative household?`,`<p>If all households have the same preferences U = F<sup>θ</sup>·C<sup>1−θ</sup>, each spends the share θ of its income on food. At given prices, total demand then depends only on total income, and one can calculate as if there were only one household. Clothing serves as the numéraire (p<sub>C</sub> = 1).</p>`]],
  tasks:[
-  {q:[`Das Preisverhältnis ${PRS} mit dem Regler oder durch Ziehen des produzierten Güterbündels so einstellen, dass das nachgefragte Güterbündel mit dem produzierten übereinstimmt.`,`Using the slider or by dragging the produced bundle, set the price ratio ${PRS} so that the demanded bundle coincides with the produced bundle.`],
-   ok:()=>MK&&isEqP(S.p),fb:()=>tr(`Hier tangiert die Indifferenzkurve die Grenze: GRS = ${PRS} = GRT = ${fmt(D.pA,3)}. Kein anderes Güterbündel auf der Grenze bringt dem repräsentativen Haushalt einen höheren Nutzen.`,`Here the indifference curve is tangent to the frontier: MRS = ${PRS} = MRT = ${fmt(D.pA,3)}. No other bundle on the frontier gives the representative household higher utility.`)},
-  {q:[`Mit „↺ Ausgangslage dieses Schritts“ zum Ausgangspunkt zurückkehren und die Preisanpassung abspielen. Wie verändert sich ${PRS}, solange bei Nahrungsmitteln ein Überschussangebot besteht?`,`Return to the starting position with “↺ Starting position of this step” and play the price adjustment. How does ${PRS} change as long as there is excess supply of food?`],
-   ok:()=>ANIMOK,fb:()=>tr(`Bei einem Überschussangebot an Nahrungsmitteln sinkt ${PRS}: Die Unternehmen stellen weniger Nahrungsmittel und mehr Bekleidung her, und der Haushalt fragt mehr Nahrungsmittel nach. Die Anpassung endet, wenn beide Märkte geräumt sind.`,`With excess supply of food, ${PRS} falls: firms produce less food and more clothing, and the household demands more food. The adjustment ends when both markets clear.`)}],
+  {q:[`Die Preisanpassung abspielen. Wie verändert sich ${PRS}, solange bei Nahrungsmitteln ein Überschussangebot besteht?`,`Play the price adjustment. How does ${PRS} change as long as there is excess supply of food?`],
+   ok:()=>ANIMOK,fb:()=>tr(`Bei einem Überschussangebot an Nahrungsmitteln sinkt ${PRS}, bei einer Überschussnachfrage steigt es. Mit dem Preis passen sich Produktion und Nachfrage an. Die Anpassung endet, wenn beide Märkte geräumt sind.`,`With excess supply of food, ${PRS} falls; with excess demand, it rises. Production and demand adjust with the price. The adjustment ends when both markets clear.`)},
+  {q:[`Das Preisverhältnis ${PRS} einstellen, bei dem das nachgefragte mit dem produzierten Güterbündel übereinstimmt: durch die Preisanpassung, mit dem Regler oder durch Ziehen des produzierten Güterbündels.`,`Set the price ratio ${PRS} at which the demanded bundle coincides with the produced bundle: by the price adjustment, with the slider or by dragging the produced bundle.`],
+   ok:()=>MK&&isEqP(S.p),fb:()=>tr(`Hier tangiert die Indifferenzkurve die Grenze: GRS = ${PRS} = GRT = ${fmt(D.pA,3)}. Kein anderes Güterbündel auf der Grenze bringt dem repräsentativen Haushalt einen höheren Nutzen.`,`Here the indifference curve is tangent to the frontier: MRS = ${PRS} = MRT = ${fmt(D.pA,3)}. No other bundle on the frontier gives the representative household higher utility.`)}],
  quiz:[
   {q:['Welche zusätzliche Bedingung muss ein Güterbündel auf der Produktionsmöglichkeitsgrenze erfüllen, damit Output-Effizienz vorliegt (inneres Optimum)?','Which additional condition must a bundle on the production possibility frontier satisfy for output efficiency (interior optimum)?'],
    o:[['GRS = GRT','MRS = MRT'],['GRTS<sub>F</sub> = GRTS<sub>C</sub>','MRTS<sub>F</sub> = MRTS<sub>C</sub>'],['GRT = 1','MRT = 1']],c:0,
@@ -574,7 +574,7 @@ $('anim').addEventListener('click',()=>{
   if(timer){stopAnim();return}
   if(S.st!==4)return;
   $('anim').textContent=tr('Anhalten','Stop');
-  let n=0;const z0=market(S.p).zF,ok=()=>{if(n>0&&z0<0)ANIMOK=1}; // nur nach tatsächlichen Preisschritten ausgehend von einem Überschussangebot an Nahrungsmitteln
+  let n=0;const ok=()=>{if(n>0)ANIMOK=1}; // nur nach tatsächlichen Preisschritten
   const step=()=>{
     if(isEqP(S.p)){S.p=D.pA;ok();update();stopAnim();return}
     const mk=market(S.p),z=mk.zF/(mk.Fs+mk.Fd+1e-9),side=Math.sign(S.p-D.pA),old=S.p;
@@ -634,12 +634,14 @@ function renderStep(){
 function tasks(){
   const st=STEPS[S.st];if(!STEP0)return;
   if(S.st===3)D.pts.forEach((r,i)=>{if(Math.abs(S.lf-r.lf)<1e-9*S.L)VIS[i]=1}); // besuchte Punkte B, C, D (der Punkt rastet dort ein)
+  // Die Aufträge folgen dem Ausprobieren: Ein erfüllter Auftrag bleibt erfüllt, auch wenn danach weiter verändert wird.
+  // Die Rückmeldung wird beim Erfüllen festgehalten (in beiden Sprachen).
+  st.tasks.forEach((t,i)=>{if(DONE[i]||(t.show&&!t.show()))return;
+    if(t.ok()){const L=LANG;LANG='de';const de=t.fb();LANG='en';const en=t.fb();LANG=L;DONE[i]={de,en}}});
   $('tasks').innerHTML=st.tasks.map((t,i)=>{
     if(t.show&&!t.show())return ''; // Aufgaben zu Punkt D nur, wenn es D gibt
-    // Ein Auftrag gilt nur als erfüllt, solange sein Ziel aktuell erreicht ist. Aufträge, die aus mehreren Handgriffen bestehen
-    // (Punkte nacheinander aufsuchen, Preisanpassung abspielen, kaufen und verkaufen), merken sich die bereits erledigten Teile selbst.
-    const d=!!t.ok();
-    return `<li class="${d?'done':''}"><span class="ic" aria-hidden="true">${d?'✓':'○'}</span><span>${tr(...val(t.q))}${d?`<span class="fb">${t.fb()}</span>`:''}</span></li>`}).join('');
+    const d=DONE[i];
+    return `<li class="${d?'done':''}"><span class="ic" aria-hidden="true">${d?'✓':'○'}</span><span>${tr(...val(t.q))}${d?`<span class="fb">${d[LANG]}</span>`:''}</span></li>`}).join('');
 }
 
 /* ---------- Zeichnen ---------- */

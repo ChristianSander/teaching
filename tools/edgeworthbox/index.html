@@ -665,7 +665,6 @@ function plans(w){
   return p.length?p.join(tr(' und ',' and ')):tr('weder kaufen noch verkaufen','neither buy nor sell');
 }
 const gs=v=>fmt(v,3);
-const TRD=()=>[2,1,0.5].find(v=>S.xa>=v-1e-9&&S.ya+v<=S.Y+1e-9)||0; // Tauschmenge im ersten Auftrag
 const sig=v=>v!==0&&Math.abs(v)<0.005?(+v.toPrecision(2)).toString().replace('.',LANG==='en'?'.':','):fmt(v); // kleine Werte mit signifikanten Stellen
 const qty=(v,g)=>{const one=n2(v)===n2(1);return tr(`${n2(v)} ${one?'Einheit':'Einheiten'} von ${g}`,`${n2(v)} ${one?'unit':'units'} of ${g}`)};
 const STEPS={
@@ -682,10 +681,10 @@ const STEPS={
  more:()=>[[`Indifferenzkurven von ${nB()} in der Box`,`<p>Die Indifferenzkurven von ${nB()} werden zunächst in einem eigenen Diagramm gezeichnet, dessen Ursprung unten links liegt. Dreht man dieses Diagramm um 180 Grad und legt es so auf das Diagramm von ${nA()}, dass die Achsen die Box bilden, liegt der Ursprung von ${nB()} oben rechts. Mehr von einem Gut bedeutet für ${nB()} dann eine Bewegung nach links (${gX()}) oder nach unten (${gY()}).</p>`],
   [`Indifference curves of ${nB()} in the box`,`<p>The indifference curves of ${nB()} are first drawn in a separate diagram with its origin at the bottom left. Rotating this diagram by 180 degrees and placing it on the diagram of ${nA()} so that the axes form the box puts the origin of ${nB()} at the top right. For ${nB()}, more of a good then means a movement to the left (${gX()}) or downwards (${gY()}).</p>`]],
  tasks:[
-  {q:()=>{const d=TRD(),u=n2(d);return [`T so verschieben, dass ${nA()} ${qty(d,gX())} abgibt und dafür ${qty(d,gY())} erhält. Wie ändern sich dabei die Mengen der anderen Person?`,`Move T so that ${nA()} gives up ${qty(d,gX())} and receives ${qty(d,gY())} in return. How do the quantities of the other individual change?`]},
-   show:()=>!!TRD(),na:NA,
-   ok:()=>{const d=TRD();return !!d&&Math.abs(S.tx-(S.xa-d))<1e-9&&Math.abs(S.ty-(S.ya+d))<1e-9},
-   fb:()=>{const d=TRD();return tr(`${nA()} besitzt dann ${bndl(S.xa-d,S.ya+d)} statt ${bndl(S.xa,S.ya)}, ${nB()} ${bndl(S.xb+d,S.yb-d)} statt ${bndl(S.xb,S.yb)}. Was ${nA()} abgibt, erhält ${nB()}, und umgekehrt: Die Mengen von ${nB()} ändern sich genau entgegengesetzt, und die Box bleibt gleich groß.`,`${nA()} then owns ${bndl(S.xa-d,S.ya+d)} instead of ${bndl(S.xa,S.ya)}, and ${nB()} owns ${bndl(S.xb+d,S.yb-d)} instead of ${bndl(S.xb,S.yb)}. What ${nA()} gives up, ${nB()} receives, and vice versa: the quantities of ${nB()} change in exactly the opposite way, and the box stays the same size.`)}},
+  {q:()=>[`T so verschieben, dass ${nA()} weniger von ${gX()} und mehr von ${gY()} hat als bei ω. Wie ändern sich dabei die Mengen der anderen Person?`,`Move T so that ${nA()} has less of ${gX()} and more of ${gY()} than at ω. How do the quantities of the other individual change?`],
+   show:()=>S.xa>1e-9*S.X&&S.ya<S.Y*(1-1e-9),na:NA,
+   ok:()=>S.tx<S.xa-1e-9*S.X&&S.ty>S.ya+1e-9*S.Y,
+   fb:()=>tr(`Was ${nA()} abgibt, erhält ${nB()}, und umgekehrt: ${nB()} hat jetzt mehr von ${gX()} und weniger von ${gY()}. Die Box bleibt gleich groß, denn ein Tausch verteilt die vorhandenen Mengen nur um.`,`What ${nA()} gives up, ${nB()} receives, and vice versa: ${nB()} now has more of ${gX()} and less of ${gY()}. The box stays the same size, because trade only redistributes the existing quantities.`)},
   {q:()=>[`T so verschieben, dass ${nA()} besser, ${nB()} aber schlechter gestellt ist als bei ω.`,`Move T so that ${nA()} is better off but ${nB()} is worse off than at ω.`],
    show:()=>!!feas()['1,-1'],na:NA,
    ok:()=>{const c=cmpT();return c.A===1&&c.B===-1},fb:()=>tr(`T liegt auf der besseren Seite der Indifferenzkurve von ${nA()} durch ω, aber auf der schlechteren Seite der Indifferenzkurve von ${nB()} durch ω.`,`T lies on the better side of the indifference curve of ${nA()} through ω but on the worse side of the indifference curve of ${nB()} through ω.`)},
@@ -733,10 +732,7 @@ const STEPS={
    ok:()=>{const c=cmpT();return c.A===1&&c.B===1},fb:()=>tr(`Bei T sind ${nA()} und ${nB()} besser gestellt als bei ω: T ist Pareto-besser als ω.`,`At T, ${nA()} and ${nB()} are better off than at ω: T is Pareto-superior to ω.`)},
   {q:['T aus dem Einigungsbereich heraus verschieben, sodass eine Person besser und die andere schlechter gestellt ist als bei ω.','Move T out of the region of mutual gains so that one individual is better off and the other worse off than at ω.'],
    show:()=>!!(feas()['1,-1']||feas()['-1,1']),na:NA,
-   ok:()=>{const c=cmpT();return c.A*c.B===-1},fb:()=>tr('T und ω sind dann Pareto-unvergleichbar. Freiwillig käme dieser Tausch nicht zustande, weil eine Person verlieren würde.','T and ω are then not Pareto-comparable. This trade would not happen voluntarily because one individual would lose.')},
-  {q:()=>[`T auf die Indifferenzkurve von ${nB()} durch ω verschieben, sodass ${nB()} genauso gut und ${nA()} besser gestellt ist als bei ω.`,`Move T onto the indifference curve of ${nB()} through ω so that ${nB()} is equally well off and ${nA()} is better off than at ω.`],
-   show:()=>!!feas()['1,0'],na:NA,
-   ok:()=>{const c=cmpT();return c.A===1&&c.B===0},fb:()=>tr(`T liegt dann am Rand des Einigungsbereichs. Auch das ist eine Pareto-Verbesserung: ${nB()} ist nicht schlechter gestellt, und den gesamten Tauschgewinn erhält ${nA()}.`,`T then lies on the boundary of the region of mutual gains. This is also a Pareto improvement: ${nB()} is not worse off, and ${nA()} receives the entire gain from trade.`)}],
+   ok:()=>{const c=cmpT();return c.A*c.B===-1},fb:()=>tr('T und ω sind dann Pareto-unvergleichbar. Freiwillig käme dieser Tausch nicht zustande, weil eine Person verlieren würde.','T and ω are then not Pareto-comparable. This trade would not happen voluntarily because one individual would lose.')}],
  quiz:[
   {q:['Bei T ist A besser gestellt als bei ω, B genauso gut. Ist T Pareto-besser als ω?','At T, A is better off than at ω and B is equally well off. Is T Pareto-superior to ω?'],
    o:[['Ja, denn niemand ist schlechter und A ist besser gestellt.','Yes, because no one is worse off and A is better off.'],['Nein, dafür müssten beide Personen besser gestellt sein.','No, for that both individuals would have to be better off.'],['Nein, denn T und ω sind Pareto-unvergleichbar.','No, because T and ω are not Pareto-comparable.']],c:0,
@@ -767,9 +763,6 @@ const STEPS={
  tasks:[
   {q:['T auf die Kontraktkurve innerhalb des Einigungsbereichs verschieben.','Move T onto the contract curve within the region of mutual gains.'],
    ok:()=>{const c=cmpT();return effT()&&c.A>=0&&c.B>=0},fb:()=>tr('T ist Pareto-effizient, und keine Person ist schlechter gestellt als bei ω: T liegt im Kern.','T is Pareto efficient, and no individual is worse off than at ω: T lies in the core.')},
-  {q:['T auf die Kontraktkurve außerhalb des Einigungsbereichs verschieben.','Move T onto the contract curve outside the region of mutual gains.'],
-   show:()=>!!feas().effOut,na:NA,
-   ok:()=>{const c=cmpT();return effT()&&(c.A<0||c.B<0)},fb:()=>{const w=cmpT().A<0?nA():nB();return tr(`Auch dort ist T Pareto-effizient: Keine Person lässt sich besser stellen, ohne die andere schlechter zu stellen. Gegenüber ω ist T aber keine Pareto-Verbesserung, weil ${w} schlechter gestellt ist. Pareto-Effizienz sagt nichts über die Verteilung aus.`,`T is Pareto efficient there too: no individual can be made better off without making the other worse off. Compared with ω, however, T is not a Pareto improvement because ${w} is worse off. Pareto efficiency says nothing about distribution.`)}},
   {q:['Den Kern unter „Anzeigen“ einblenden.','Show the core under “Display”.'],
    ok:()=>!!S.core,fb:()=>{const K=coreRange();return K&&K[1]-K[0]<1e-9*S.X?tr('Hier besteht der Kern nur aus einem Punkt: ω ist bereits Pareto-effizient, ein freiwilliger Tausch ändert nichts.','Here the core consists of a single point: ω is already Pareto efficient, so voluntary trade changes nothing.'):tr('Der Kern ist der Teil der Kontraktkurve im Einigungsbereich. Im Allgemeinen enthält er mehrere mögliche Ergebnisse eines freiwilligen Tauschs.','The core is the part of the contract curve within the region of mutual gains. In general it contains several possible outcomes of voluntary trade.')}}],
  quiz:[
@@ -798,14 +791,15 @@ const STEPS={
   ['Vertiefung: Offerkurven',`<p>Verbindet man die gewünschten Bündel einer Person für alle Preisverhältnisse, erhält man ihre <b>Offerkurve</b>. Bei Cobb-Douglas-Präferenzen und einer Ausstattung mit beiden Gütern verläuft sie durch ω, denn bei dem Preisverhältnis, das der GRS in ω entspricht, behält die Person ihre Anfangsausstattung. Bei Leontief-Präferenzen liegen die optimalen Bündel dagegen auf dem Strahl durch die Knickpunkte. Die Offerkurven lassen sich unter „Anzeigen“ einblenden. Schneiden sie sich in einem Punkt, den beide Personen beim selben Preisverhältnis wählen, passen ihre Pläne zusammen: Das ist ein Wettbewerbsgleichgewicht, um das es im nächsten Schritt geht.</p>`],
   ['Further reading: offer curves',`<p>Connecting the desired bundles of an individual for all price ratios gives their <b>offer curve</b>. With Cobb-Douglas preferences and an endowment of both goods it passes through ω, because at the price ratio equal to the MRS at ω the individual keeps the initial endowment. With Leontief preferences, by contrast, the optimal bundles lie on the ray through the kinks. The offer curves can be shown under “Display”. If they intersect at a point that both individuals choose at the same price ratio, their plans match: this is a competitive equilibrium, the subject of the next step.</p>`]],
  tasks:[
-  {q:()=>[`Ein Preisverhältnis einstellen, bei dem ${nA()} ${gX()} kaufen möchte, und eines, bei dem ${nA()} ${gX()} verkaufen möchte.`,`Set a price ratio at which ${nA()} wants to buy ${gX()} and one at which ${nA()} wants to sell ${gX()}.`],
+  {q:['Die Kauf- und Verkaufspfeile unter „Anzeigen“ einblenden.','Show the buy and sell arrows under “Display”.'],
+   ok:()=>!!S.arr,fb:()=>tr('Die Pfeile zeigen, wer beim eingestellten Preisverhältnis welches Gut kaufen und welches verkaufen möchte.','The arrows show who wants to buy and who wants to sell which good at the current price ratio.')},
+  {q:()=>[`Die Budgetgerade drehen, bis ${nA()} ${gX()} kaufen möchte, und dann, bis ${nA()} ${gX()} verkaufen möchte.`,`Rotate the budget line until ${nA()} wants to buy ${gX()}, and then until ${nA()} wants to sell ${gX()}.`],
    show:canBuySell,ok:()=>SEEN.buy&&SEEN.sell,
+   track:()=>{const nx=demand(pr()).xA-S.xa;if(nx>1e-6*S.X)SEEN.buy=1;if(nx<-1e-6*S.X)SEEN.sell=1},
    fb:()=>tr(`Ob ${nA()} ${gX()} kauft oder verkauft, hängt vom Preisverhältnis ab: Ist ${gX()} relativ billig (flache Budgetgerade), möchte ${nA()} ${gX()} kaufen; ist ${gX()} relativ teuer (steile Budgetgerade), möchte ${nA()} ${gX()} verkaufen.`,`Whether ${nA()} buys or sells ${gX()} depends on the price ratio: if ${gX()} is relatively cheap (flat budget line), ${nA()} wants to buy ${gX()}; if ${gX()} is relatively expensive (steep budget line), ${nA()} wants to sell ${gX()}.`)},
-  {q:()=>[`Das Preisverhältnis suchen, bei dem ${nA()} weder kaufen noch verkaufen möchte.`,`Find the price ratio at which ${nA()} wants neither to buy nor to sell.`],
+  {q:()=>[`Dazwischen das Preisverhältnis suchen, bei dem ${nA()} weder kaufen noch verkaufen möchte.`,`In between, find the price ratio at which ${nA()} wants neither to buy nor to sell.`],
    show:()=>!!rA0(),ok:()=>{const r=rA0();return !!r&&Math.abs(pr()/r-1)<1e-9},
-   fb:()=>tr(`Bei p<sub>x</sub>/p<sub>y</sub> = ${priceText(rA0())}, also bei GRS<sub>A</sub> in ω, berührt die Budgetgerade die Indifferenzkurve von ${nA()} in ω. ${nA()} behält dann die Anfangsausstattung.`,`At p<sub>x</sub>/p<sub>y</sub> = ${priceText(rA0())}, i.e. MRS<sub>A</sub> at ω, the budget line touches the indifference curve of ${nA()} at ω. ${nA()} then keeps the initial endowment.`)},
-  {q:['Die Kauf- und Verkaufspfeile unter „Anzeigen“ einblenden und ablesen, wer welches Gut kaufen möchte.','Show the buy and sell arrows under “Display” and read off who wants to buy which good.'],
-   ok:()=>!!S.arr,fb:()=>tr(`Beim eingestellten Preisverhältnis möchte ${nA()} ${plans('A')}, ${nB()} möchte ${plans('B')}.`,`At the current price ratio ${nA()} wants to ${plans('A')}, and ${nB()} wants to ${plans('B')}.`)}],
+   fb:()=>tr(`Bei p<sub>x</sub>/p<sub>y</sub> = ${priceText(rA0())}, also bei GRS<sub>A</sub> in ω, berührt die Budgetgerade die Indifferenzkurve von ${nA()} in ω. ${nA()} behält dann die Anfangsausstattung.`,`At p<sub>x</sub>/p<sub>y</sub> = ${priceText(rA0())}, i.e. MRS<sub>A</sub> at ω, the budget line touches the indifference curve of ${nA()} at ω. ${nA()} then keeps the initial endowment.`)}],
  quiz:[
   {q:['Beide Preise werden verdoppelt. Wie verändert sich die Budgetgerade?','Both prices are doubled. How does the budget line change?'],
    o:[['Gar nicht: Das Einkommen verdoppelt sich ebenfalls, und das Preisverhältnis bleibt gleich.','Not at all: income doubles as well, and the price ratio stays the same.'],['Sie verschiebt sich parallel nach innen, weil alles teurer wird.','It shifts inwards in parallel because everything becomes more expensive.'],['Sie wird doppelt so steil, weil sich die Preise verdoppeln.','It becomes twice as steep because the prices double.']],c:0,
@@ -910,13 +904,17 @@ function tasks(){
   // Texte mit Modellwerten nachführen, wenn sich das Modell oder die Bezeichnungen geändert haben
   const key=[S.st,LANG,S.xa,S.ya,S.xb,S.yb,S.tA,S.tB,S.a,S.ga,S.b,S.gb,...TXT.map(k=>S[k])].join('|');
   if(key!==BODYKEY){BODYKEY=key;const open=[...document.querySelectorAll('#more details')].map(d=>d.open);renderStep();document.querySelectorAll('#more details').forEach((d,i)=>{if(open[i])d.open=true})}
-  if(S.st===4){const d=demand(pr()),nx=d.xA-S.xa;if(nx>1e-6*S.X)SEEN.buy=1;if(nx<-1e-6*S.X)SEEN.sell=1}
+  // Die Aufträge eines Schritts folgen dem Ausprobieren: Ein erfüllter Auftrag bleibt erfüllt, auch wenn T oder der Preis
+  // danach weiter verändert wird. Die Rückmeldung wird beim Erfüllen festgehalten (in beiden Sprachen).
+  const na=st.tasks.map((t,i)=>!!(t.show&&!DONE[i]&&!t.show()));
+  st.tasks.forEach((t,i)=>{
+    if(DONE[i]||na[i])return;
+    if(t.track)t.track();
+    if(t.ok()){const L=LANG;LANG='de';const de=t.fb();LANG='en';const en=t.fb();LANG=L;DONE[i]={de,en}}});
   $('tasks').innerHTML=st.tasks.map((t,i)=>{
-    if(t.show&&!t.ok()&&!t.show())return t.na?`<li class="na"><span class="ic" aria-hidden="true">–</span><span>${tr(...val(t.q))}<span class="fb nafb">${t.na()}</span></span></li>`:'';
-    // Ein Auftrag gilt nur als erfüllt, solange sein Ziel aktuell erreicht ist. Aufträge, die aus mehreren Handgriffen bestehen
-    // (Punkte nacheinander aufsuchen, Preisanpassung abspielen, kaufen und verkaufen), merken sich die bereits erledigten Teile selbst.
-    const d=!!t.ok();
-    return `<li class="${d?'done':''}"><span class="ic" aria-hidden="true">${d?'✓':'○'}</span><span>${tr(...val(t.q))}${d?`<span class="fb">${t.fb()}</span>`:''}</span></li>`}).join('');
+    if(na[i])return t.na?`<li class="na"><span class="ic" aria-hidden="true">–</span><span>${tr(...val(t.q))}<span class="fb nafb">${t.na()}</span></span></li>`:'';
+    const d=DONE[i];
+    return `<li class="${d?'done':''}"><span class="ic" aria-hidden="true">${d?'✓':'○'}</span><span>${tr(...val(t.q))}${d?`<span class="fb">${d[LANG]}</span>`:''}</span></li>`}).join('');
 }
 /* Kurze Rückmeldung direkt unter der Grafik */
 function figStatus(){
@@ -1184,7 +1182,6 @@ function moveT(x,y,tol,maxU,axis){
   const X=S.X,Y=S.Y,sc=G?G.sc:1,c=(v,M)=>Math.min(M,Math.max(0,v)),lim=Math.min(tol/sc,maxU||Infinity);
   if(axis!=='y')x=c(Math.round(x*100)/100,X);else x=c(x,X);if(axis!=='x')y=c(Math.round(y*100)/100,Y);else y=c(y,Y);
   const cand=[[S.xa,S.ya]],PA=PR('A'),PB=PR('B'),sw=P=>({t:P.t,a:P.b,b:P.a});
-  if(S.st===1&&TRD())cand.push([S.xa-TRD(),S.ya+TRD()]);
   if(S.ic0||S.lens){
     const UA0=uA(S.xa,S.ya),UB0=uB(X-S.xa,Y-S.ya);
     cand.push([x,ymin(PA,UA0,x)],[ymin(sw(PA),UA0,y),y],[x,Y-ymin(PB,UB0,X-x)],[X-ymin(sw(PB),UB0,Y-y),y]);

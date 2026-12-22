@@ -206,7 +206,7 @@ const PGROUPS={'V':['CAU Kiel, Mikro II – Vorlesung, Kapitel 16','Kiel Univers
 /* Lernschritte 1–5, 0 = freie Ansicht. Jeder Schritt legt fest, was zu Beginn angezeigt wird. */
 const SHOW0='bl=0&opt=0&arr=0&ic1=0&oc=0&eq=0';
 const STEPQ={1:'ic0=1&ict=1&lens=0&cc=0&core=0&val=1&'+SHOW0,2:'ic0=1&ict=1&lens=1&cc=0&core=0&val=1&'+SHOW0,3:'ic0=1&ict=1&lens=1&cc=1&core=0&val=1&'+SHOW0,
- 4:'bl=1&opt=1&ic0=1&ic1=1&arr=0&oc=0&lens=0&cc=0&core=0&eq=0&val=1',5:'bl=1&opt=1&ic0=0&ic1=1&arr=1&oc=0&lens=0&cc=0&core=0&eq=0&val=1'};
+ 4:'bl=1&opt=1&ic0=1&ic1=1&arr=1&oc=0&lens=0&cc=0&core=0&eq=0&val=1',5:'bl=1&opt=1&ic0=0&ic1=1&arr=1&oc=0&lens=0&cc=0&core=0&eq=0&val=1'};
 function fromURL(){
   let q=location.search;
   if(q.length<2&&location.hash.length>1)q=location.hash.slice(1);
@@ -689,9 +689,6 @@ const STEPS={
    show:()=>S.xa>1e-9*S.X&&S.ya<S.Y*(1-1e-9),na:NA,
    ok:()=>S.tx<S.xa-1e-9*S.X&&S.ty>S.ya+1e-9*S.Y,
    fb:()=>tr(`Was ${nA()} abgibt, erhält ${nB()}, und umgekehrt: ${nB()} hat jetzt mehr von ${gX()} und weniger von ${gY()}. Die Box bleibt gleich groß, denn ein Tausch verteilt die vorhandenen Mengen nur um.`,`What ${nA()} gives up, ${nB()} receives, and vice versa: ${nB()} now has more of ${gX()} and less of ${gY()}. The box stays the same size, because trade only redistributes the existing quantities.`)},
-  {q:()=>[`T so verschieben, dass ${nA()} besser, ${nB()} aber schlechter gestellt ist als bei ω.`,`Move T so that ${nA()} is better off but ${nB()} is worse off than at ω.`],
-   show:()=>!!feas()['1,-1'],na:NA,
-   ok:()=>{const c=cmpT();return c.A===1&&c.B===-1},fb:()=>tr(`T liegt auf der besseren Seite der Indifferenzkurve von ${nA()} durch ω, aber auf der schlechteren Seite der Indifferenzkurve von ${nB()} durch ω.`,`T lies on the better side of the indifference curve of ${nA()} through ω but on the worse side of the indifference curve of ${nB()} through ω.`)},
   {q:['T so verschieben, dass beide Personen besser gestellt sind als bei ω.','Move T so that both individuals are better off than at ω.'],
    show:()=>!!feas()['1,1'],na:NA,
    ok:()=>{const c=cmpT();return c.A===1&&c.B===1},fb:()=>tr('Ein solcher Tausch nützt beiden. Wo diese Allokationen liegen, zeigt der nächste Schritt.','Such a trade benefits both. The next step shows where these allocations lie.')}],
@@ -795,8 +792,6 @@ const STEPS={
   ['Vertiefung: Offerkurven',`<p>Verbindet man die gewünschten Bündel einer Person für alle Preisverhältnisse, erhält man ihre <b>Offerkurve</b>. Bei Cobb-Douglas-Präferenzen und einer Ausstattung mit beiden Gütern verläuft sie durch ω, denn bei dem Preisverhältnis, das der GRS in ω entspricht, behält die Person ihre Anfangsausstattung. Bei Leontief-Präferenzen liegen die optimalen Bündel dagegen auf dem Strahl durch die Knickpunkte. Die Offerkurven lassen sich unter „Anzeigen“ einblenden. Schneiden sie sich in einem Punkt, den beide Personen beim selben Preisverhältnis wählen, passen ihre Pläne zusammen: Das ist ein Wettbewerbsgleichgewicht, um das es im nächsten Schritt geht.</p>`],
   ['Further reading: offer curves',`<p>Connecting the desired bundles of an individual for all price ratios gives their <b>offer curve</b>. With Cobb-Douglas preferences and an endowment of both goods it passes through ω, because at the price ratio equal to the MRS at ω the individual keeps the initial endowment. With Leontief preferences, by contrast, the optimal bundles lie on the ray through the kinks. The offer curves can be shown under “Display”. If they intersect at a point that both individuals choose at the same price ratio, their plans match: this is a competitive equilibrium, the subject of the next step.</p>`]],
  tasks:[
-  {q:['Die Kauf- und Verkaufspfeile unter „Anzeigen“ einblenden.','Show the buy and sell arrows under “Display”.'],
-   ok:()=>!!S.arr,fb:()=>tr('Die Pfeile zeigen, wer beim eingestellten Preisverhältnis welches Gut kaufen und welches verkaufen möchte.','The arrows show who wants to buy and who wants to sell which good at the current price ratio.')},
   {q:()=>[`Die Budgetgerade drehen, bis ${nA()} ${gX()} kaufen möchte, und dann, bis ${nA()} ${gX()} verkaufen möchte.`,`Rotate the budget line until ${nA()} wants to buy ${gX()}, and then until ${nA()} wants to sell ${gX()}.`],
    show:canBuySell,ok:()=>SEEN.buy&&SEEN.sell,
    track:()=>{const nx=demand(pr()).xA-S.xa;if(nx>1e-6*S.X)SEEN.buy=1;if(nx<-1e-6*S.X)SEEN.sell=1},
@@ -837,12 +832,9 @@ const STEPS={
   {q:['Ein Preisverhältnis einstellen, bei dem beide Märkte geräumt sind.','Set a price ratio at which both markets clear.'],
    show:eqOK,na:NAEQ,
    ok:cleared,fb:()=>tr(`Bei p<sub>x</sub>/p<sub>y</sub> = ${priceText(pr())} fallen die gewünschten Bündel zusammen: Das ist das Wettbewerbsgleichgewicht.`,`At p<sub>x</sub>/p<sub>y</sub> = ${priceText(pr())} the desired bundles coincide: this is the competitive equilibrium.`)},
-  {q:['Im Gleichgewicht die Kontraktkurve unter „Anzeigen“ einblenden.','In equilibrium, show the contract curve under “Display”.'],
+  {q:['Im Gleichgewicht die Kontraktkurve und den Kern unter „Anzeigen“ einblenden.','In equilibrium, show the contract curve and the core under “Display”.'],
    show:eqOK,na:NAEQ,
-   ok:()=>cleared()&&!!S.cc,fb:()=>{const d=demand(pr());return S.tA==='cd'&&S.tB==='cd'&&d.xA>1e-9&&d.yA>1e-9&&d.xB>1e-9&&d.yB>1e-9?tr('Die Gleichgewichtsallokation liegt auf der Kontraktkurve: Beide Indifferenzkurven berühren dort die Budgetgerade und damit einander.','The equilibrium allocation lies on the contract curve: both indifference curves touch the budget line there and hence each other.'):tr('Die Gleichgewichtsallokation liegt auf der Kontraktkurve. Es gibt keine andere Allokation, die eine Person besser stellt, ohne die andere schlechter zu stellen.','The equilibrium allocation lies on the contract curve. There is no other allocation that makes one individual better off without making the other worse off.')}},
-  {q:['Im Gleichgewicht zusätzlich den Kern einblenden.','In equilibrium, also show the core.'],
-   show:eqOK,na:NAEQ,
-   ok:()=>cleared()&&!!S.core,fb:()=>tr('Am Markt muss niemand tauschen; jede Person kann ihre Anfangsausstattung auch behalten. Im Gleichgewicht ist deshalb niemand schlechter gestellt als bei ω. Weil die Gleichgewichtsallokation außerdem Pareto-effizient ist, liegt sie im Kern.','No one has to trade in the market; each individual can also keep their initial endowment. In equilibrium, therefore, no one is worse off than at ω. Because the equilibrium allocation is also Pareto efficient, it lies in the core.')}],
+   ok:()=>cleared()&&!!S.cc&&!!S.core,fb:()=>tr('Die Gleichgewichtsallokation liegt auf der Kontraktkurve, ist also Pareto-effizient. Sie liegt außerdem im Kern: Am Markt muss niemand tauschen, jede Person kann ihre Anfangsausstattung auch behalten. Im Gleichgewicht ist deshalb niemand schlechter gestellt als bei ω.','The equilibrium allocation lies on the contract curve, so it is Pareto efficient. It also lies in the core: no one has to trade in the market, and each individual can also keep their initial endowment. In equilibrium, therefore, no one is worse off than at ω.')}],
  quiz:[
   {q:['Bei einem Preisverhältnis ist der Wert der Überschussnachfrage null: p<sub>x</sub>·z<sub>x</sub> + p<sub>y</sub>·z<sub>y</sub> = 0. Ist die Ökonomie damit im Gleichgewicht?','At some price ratio the value of excess demand is zero: p<sub>x</sub>·z<sub>x</sub> + p<sub>y</sub>·z<sub>y</sub> = 0. Is the economy therefore in equilibrium?'],
    o:[['Nicht unbedingt, denn nach dem Walras-Gesetz gilt das bei jedem Preisverhältnis.','Not necessarily, because by Walras’ law this holds at every price ratio.'],['Ja, denn genau das ist die Bedingung für ein Gleichgewicht.','Yes, because this is exactly the condition for equilibrium.'],['Nein, denn im Gleichgewicht ist dieser Wert positiv.','No, because in equilibrium this value is positive.']],c:0,
@@ -908,17 +900,19 @@ function tasks(){
   // Texte mit Modellwerten nachführen, wenn sich das Modell oder die Bezeichnungen geändert haben
   const key=[S.st,LANG,S.xa,S.ya,S.xb,S.yb,S.tA,S.tB,S.a,S.ga,S.b,S.gb,...TXT.map(k=>S[k])].join('|');
   if(key!==BODYKEY){BODYKEY=key;const open=[...document.querySelectorAll('#more details')].map(d=>d.open);renderStep();document.querySelectorAll('#more details').forEach((d,i)=>{if(open[i])d.open=true})}
-  // Die Aufträge eines Schritts folgen dem Ausprobieren: Ein erfüllter Auftrag bleibt erfüllt, auch wenn T oder der Preis
-  // danach weiter verändert wird. Die Rückmeldung wird beim Erfüllen festgehalten (in beiden Sprachen).
+  // Die Aufträge eines Schritts bauen aufeinander auf: Der nächste Auftrag erscheint erst, wenn der vorige erfüllt ist.
+  // Ein erfüllter Auftrag bleibt erfüllt; die Rückmeldung wird beim Erfüllen festgehalten (in beiden Sprachen).
   const na=st.tasks.map((t,i)=>!!(t.show&&!DONE[i]&&!t.show()));
-  st.tasks.forEach((t,i)=>{
-    if(DONE[i]||na[i])return;
+  let cur=-1;
+  for(let i=0;i<st.tasks.length;i++){const t=st.tasks[i];if(DONE[i]||na[i])continue;
     if(t.track)t.track();
-    if(t.ok()){const L=LANG;LANG='de';const de=t.fb();LANG='en';const en=t.fb();LANG=L;DONE[i]={de,en}}});
+    if(t.ok()){const L=LANG;LANG='de';const de=t.fb();LANG='en';const en=t.fb();LANG=L;DONE[i]={de,en}}else{cur=i;break}}
   $('tasks').innerHTML=st.tasks.map((t,i)=>{
+    if(cur>=0&&i>cur)return '';
     if(na[i])return t.na?`<li class="na"><span class="ic" aria-hidden="true">–</span><span>${tr(...val(t.q))}<span class="fb nafb">${t.na()}</span></span></li>`:'';
     const d=DONE[i];
-    return `<li class="${d?'done':''}"><span class="ic" aria-hidden="true">${d?'✓':'○'}</span><span>${tr(...val(t.q))}${d?`<span class="fb">${d[LANG]}</span>`:''}</span></li>`}).join('');
+    return `<li class="${d?'done':''}"><span class="ic" aria-hidden="true">${d?'✓':'○'}</span><span>${tr(...val(t.q))}${d?`<span class="fb">${d[LANG]}</span>`:''}</span></li>`}).join('')
+  if(!$('tasks').innerHTML)$('tasks').innerHTML=`<li class="na"><span class="ic" aria-hidden="true">–</span><span>${tr('Mit diesen Präferenzen gibt es in diesem Schritt keinen Arbeitsauftrag.','With these preferences there is no task in this step.')}</span></li>`;
 }
 /* Kurze Rückmeldung direkt unter der Grafik */
 function figStatus(){

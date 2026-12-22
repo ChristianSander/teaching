@@ -398,8 +398,6 @@ ${A?`<p>At point A, the isoquants for ${n0(A.F)} units of food and ${n0(A.C)} un
 <p>If the sectors together demand more labour than is available and less capital, w/r rises. In the opposite case w/r falls. Both input markets clear when both rays end at the given point on the contract curve.</p>
 <p>${s?`Here both sectors use labour and capital in the same proportion (α/β = γ/δ). Their rays are then parallel, and the input markets clear only at w/r = (α/β)·K̄/L̄ ≈ ${w}, for every point on the diagonal.`:`Because the sectors use labour and capital in different proportions (α/β ≠ γ/δ), each point on the contract curve has a different factor price ratio at which the input markets clear. If both sectors had the same ratio, their rays would be parallel; the input markets would then clear only at w/r = (α/β)·K̄/L̄, for every point on the diagonal.`}</p>`]]},
  tasks:[
-  {q:['Den Regler für w/r nach rechts verschieben. Wie verändert sich der kostenminimale Faktoreinsatz der beiden Sektoren?','Move the w/r slider to the right. How does the cost-minimising input choice of the two sectors change?'],
-   ok:()=>S.wr>STEP0.wr*(1+1e-6),fb:()=>tr('Arbeit wird relativ teurer. Beide Sektoren ersetzen Arbeit durch Kapital: Ihre Punkte wandern entlang der Isoquanten zu mehr Kapital und weniger Arbeit, und die Faktoreinsatzstrahlen werden steiler.','Labour becomes relatively more expensive. Both sectors replace labour by capital: their points move along the isoquants towards more capital and less labour, and the input rays become steeper.')},
   {q:['Das Faktorpreisverhältnis einstellen, bei dem die beiden Sektoren zusammen genau die vorhandene Arbeit und das vorhandene Kapital nachfragen.','Set the factor price ratio at which the two sectors together demand exactly the available labour and capital.'],
    ok:()=>FM&&FM.ok,fb:()=>tr(`Bei w/r = ${fmt(S.wr,3)} fallen die kostenminimalen Faktoreinsätze beider Sektoren in einem Punkt der Kontraktkurve zusammen. Dort gilt GRTS<sub>F</sub> = w/r = GRTS<sub>C</sub>.`,`At w/r = ${fmt(S.wr,3)} the cost-minimising inputs of both sectors coincide at one point on the contract curve. There MRTS<sub>F</sub> = w/r = MRTS<sub>C</sub>.`)},
   {show:()=>D.pts.length>2,
@@ -573,6 +571,7 @@ function stopAnim(){if(timer){cancelAnimationFrame(timer);timer=null}if($('anim'
 $('anim').addEventListener('click',()=>{
   if(timer){stopAnim();return}
   if(S.st!==4)return;
+  if(isEqP(S.p)&&STEP0&&!isEqP(STEP0.p)){S.p=STEP0.p;update()} // im Gleichgewicht: Anpassung von der Ausgangslage aus zeigen
   $('anim').textContent=tr('Anhalten','Stop');
   let n=0;const ok=()=>{if(n>0)ANIMOK=1}; // nur nach tatsächlichen Preisschritten
   const step=()=>{
@@ -634,11 +633,13 @@ function renderStep(){
 function tasks(){
   const st=STEPS[S.st];if(!STEP0)return;
   if(S.st===3)D.pts.forEach((r,i)=>{if(Math.abs(S.lf-r.lf)<1e-9*S.L)VIS[i]=1}); // besuchte Punkte B, C, D (der Punkt rastet dort ein)
-  // Die Aufträge folgen dem Ausprobieren: Ein erfüllter Auftrag bleibt erfüllt, auch wenn danach weiter verändert wird.
-  // Die Rückmeldung wird beim Erfüllen festgehalten (in beiden Sprachen).
-  st.tasks.forEach((t,i)=>{if(DONE[i]||(t.show&&!t.show()))return;
-    if(t.ok()){const L=LANG;LANG='de';const de=t.fb();LANG='en';const en=t.fb();LANG=L;DONE[i]={de,en}}});
+  // Die Aufträge bauen aufeinander auf: Der nächste Auftrag erscheint erst, wenn der vorige erfüllt ist.
+  // Ein erfüllter Auftrag bleibt erfüllt; die Rückmeldung wird beim Erfüllen festgehalten (in beiden Sprachen).
+  let cur=-1;
+  for(let i=0;i<st.tasks.length;i++){const t=st.tasks[i];if(DONE[i]||(t.show&&!t.show()))continue;
+    if(t.ok()){const L=LANG;LANG='de';const de=t.fb();LANG='en';const en=t.fb();LANG=L;DONE[i]={de,en}}else{cur=i;break}}
   $('tasks').innerHTML=st.tasks.map((t,i)=>{
+    if(cur>=0&&i>cur)return '';
     if(t.show&&!t.show())return ''; // Aufgaben zu Punkt D nur, wenn es D gibt
     const d=DONE[i];
     return `<li class="${d?'done':''}"><span class="ic" aria-hidden="true">${d?'✓':'○'}</span><span>${tr(...val(t.q))}${d?`<span class="fb">${d[LANG]}</span>`:''}</span></li>`}).join('');
